@@ -1,0 +1,2288 @@
+
+ALTER TABLE EDWPARAM.WORKFLOW_PARAMETERS
+ DROP PRIMARY KEY CASCADE;
+
+DROP TABLE EDWPARAM.WORKFLOW_PARAMETERS CASCADE CONSTRAINTS;
+
+CREATE TABLE EDWPARAM.WORKFLOW_PARAMETERS
+(
+  FOLDER_NAME                     NVARCHAR2(255) NOT NULL,
+  WORKFLOW_NAME                   NVARCHAR2(255) NOT NULL,
+  PARAMETER_NAME                  NVARCHAR2(255) NOT NULL,
+  PARAMETER_VALUE                 VARCHAR2(4000 BYTE),
+  UPDATE_DATE                     DATE          DEFAULT NULL,
+  FLAG                            NUMBER(1)     NOT NULL,
+  UPDATE_COMMAND                  VARCHAR2(4000 BYTE),
+  IS_FUNCTION                     NUMBER(1)     DEFAULT 0                     NOT NULL,
+  GROUP_NAME                      VARCHAR2(2000 BYTE),
+  SESSION_MAPPPING_PARAMETER_FLG  NUMBER(1)     DEFAULT 1,
+  WORKLET_PARAMETER_FLG           NUMBER(1)     DEFAULT 1,
+  MAPPLET_PARAMETER_FLG           NUMBER(1)     DEFAULT 1
+)
+TABLESPACE INFORMATICA
+RESULT_CACHE (MODE DEFAULT)
+PCTUSED    0
+PCTFREE    10
+INITRANS   1
+MAXTRANS   255
+STORAGE    (
+            INITIAL          64K
+            NEXT             1M
+            MINEXTENTS       1
+            MAXEXTENTS       UNLIMITED
+            PCTINCREASE      0
+            BUFFER_POOL      DEFAULT
+            FLASH_CACHE      DEFAULT
+            CELL_FLASH_CACHE DEFAULT
+           )
+LOGGING 
+NOCOMPRESS 
+NOCACHE
+NOPARALLEL
+MONITORING;
+
+
+CREATE UNIQUE INDEX EDWPARAM.WORKFLOW_PARAMETERS_PK ON EDWPARAM.WORKFLOW_PARAMETERS
+(FOLDER_NAME, WORKFLOW_NAME, PARAMETER_NAME)
+LOGGING
+TABLESPACE INFORMATICA
+PCTFREE    10
+INITRANS   2
+MAXTRANS   255
+STORAGE    (
+            INITIAL          64K
+            NEXT             1M
+            MINEXTENTS       1
+            MAXEXTENTS       UNLIMITED
+            PCTINCREASE      0
+            BUFFER_POOL      DEFAULT
+            FLASH_CACHE      DEFAULT
+            CELL_FLASH_CACHE DEFAULT
+           )
+NOPARALLEL;
+
+
+ALTER TABLE EDWPARAM.WORKFLOW_PARAMETERS ADD (
+  CONSTRAINT WORKFLOW_PARAMETERS_PK
+  PRIMARY KEY
+  (FOLDER_NAME, WORKFLOW_NAME, PARAMETER_NAME)
+  USING INDEX EDWPARAM.WORKFLOW_PARAMETERS_PK
+  ENABLE VALIDATE);
+
+GRANT DELETE, INSERT, SELECT, UPDATE ON EDWPARAM.WORKFLOW_PARAMETERS TO ETLPARAM;
+
+
+----------------------------------------
+
+Tabloların Compress edilmeyen Partitionlarının Move Compress Scripti.
+Sende inceleyip çalıştırabilirsin.
+ /* Formatted on 14.05.2019 15:14:12 (QP5 v5.240.12305.39446) */
+DECLARE
+   V_SQL   VARCHAR2 (1024 BYTE);
+BEGIN
+   FOR CURR
+      IN (SELECT TABLE_NAME,
+                 PARTITION_NAME,
+                 COMPRESSION,
+                 COMPRESS_FOR
+            FROM ALL_TAB_PARTITIONS
+           WHERE     1 = 1
+                 AND TABLE_NAME IN
+                        ('DAILY_PROF_BRANCH_SUMM_HST',
+                         'DAILY_PROF_BRANCH_SUMM_TDB_HST',
+                         'DAILY_PROF_CIF_SUMM_HST',
+                         'DAILY_PROF_CIF_SUMM_TDB_HST',
+                         'DAILY_PROF_PRTFL_SUMM_HST',
+                         'DAILY_PROF_PRTFL_SUMM_TDB_HST',
+                         'DAILY_PROF_REGION_SUMM_HST',
+                         'DAILY_PROF_REGION_SUMM_TDB_HST',
+                         'DAILY_PROF_SBU_SUMM_HST',
+                         'DAILY_PROF_SBU_SUMM_TDB_HST',
+                         'DAILY_PROF_PRF_HNT_SUM_TDB_HST',
+                         'DAILY_PROF_PRTFL_HNT_SUMM_HST',
+                         'PROF_BDG_PRTF',
+                         'PROF_BDG_PRTF_TS',
+                         'PROF_BDG_BRANCH',
+                         'PROF_BDG_REGION',
+                         'PROF_BDG_SBU',
+                         'PROF_BDG_HNT')
+                 AND COMPRESSION = 'DISABLED')
+   LOOP
+      V_SQL :=
+            'ALTER TABLE MIGRATION.'
+         || CURR.TABLE_NAME
+         || ' MOVE PARTITION '
+         || CURR.PARTITION_NAME
+         || ' COMPRESS FOR QUERY HIGH';
+
+      DBMS_OUTPUT.PUT_LINE (V_SQL);
+   -- EXECUTE IMMEDIATE V_SQL;
+
+   END LOOP;
+END;
+/
+
+--------------------------------------------------------
+INFORMATICA REPOSITORY SORGULARı
+--------------------------------------------------------
+
+   --SOURCE VE TARGET workflow GÖSTEREN SORGU
+   select distinct MAP.*, WF.WORKFLOW_NAME 
+   from etlparam.REP_TASK_INST TS, INFAREP_EDW_DEV.OPB_SESSION SES, etlparam.REP_WORKFLOWS WF,etlparam.REP_TBL_MAPPING  MAP
+   WHERE TS.TASK_ID = SES.SESSION_ID
+   AND TS.WORKFLOW_ID = WF.WORKFLOW_ID
+   AND SES.MAPPING_ID = MAP.MAPPING_ID
+   AND MAPPING_NAME = 'm_ITL_MEMZUC_SENT';
+   
+  --SOURCE TO TARGET tablo bazında eşleştirme
+select DISTINCT SOURCE_OWNERNAME,SOURCE_NAME,TARGET_OWNERNAME,TARGET_NAME,A.MAPPING_NAME --,a.*
+from etlparam.REP_SRC_MAPPING A,etlparam.REP_TARG_MAPPING B 
+WHERE A.MAPPING_NAME = B.MAPPING_NAME
+AND source_name='T_MUSTERI';
+   
+   -- Target tan geriye doğru kaynakları gösterir
+select  distinct level,SUBJECT_AREA, MAPPING_NAME, FROM_OBJECT_name Src, to_object_name Trg, to_object_field_name,from_object_field_name,connect_by_root from_object_name Tgt
+   FROM (select * from   (SELECT 
+SUBJECT_ID, 
+SUBJECT_AREA,
+MAPPING_ID,
+MAPPING_NAME,
+   -- all the FROMs
+   FROM_OBJECT_ID,
+   FROM_OBJECT_TYPE, 
+   from_object_type_name,  from_object_instance_id,
+   from_object_name,
+   from_object_field_name ,
+   -- all the TOs
+   TO_OBJECT_ID,
+   TO_OBJECT_TYPE,
+   to_object_instance_id,
+   to_object_name,
+   to_object_field_name
+      FROM etlparam.REP_MAPPING_CONN_PORTS 
+      -- WHERE to_object_type_name <> 'Target Definition'
+UNION ALL
+    SELECT SUBJECT_ID,SUBJECT_AREA,MAPPING_ID,MAPPING_NAME,
+   -- shift the to-fields to from-fields 
+   TO_OBJECT_ID,
+  TO_OBJECT_TYPE,
+   to_object_type_name,to_object_instance_id,
+   to_object_name,
+   to_object_field_name,
+  -- to-fields become null  
+   NULL,
+   NULL,
+   null,
+   null,
+   null
+      FROM etlparam.REP_MAPPING_CONN_PORTS 
+     WHERE to_object_type_name = 'Target Definition')
+     where MAPPING_NAME = 'm_CNF_CUST_CHRN_PRED_BASE_DAILY_AUTO_PAYMENT') x
+--where connect_by_isleaf = 1
+CONNECT BY (prior x.from_object_name =x.to_object_name 
+               and prior x.from_OBJECT_INSTANCE_ID = x.to_OBJECT_INSTANCE_ID
+               --and prior x.from_object_id = x.to_object_id
+               --and prior x.from_OBJECT_FIELD_NAME=x.TO_OBJECT_FIELD_NAME
+               )
+  start with from_object_type_name = 'Target Definition'
+ORDER BY 1, 2, 3, 4;
+
+-- source tan ileriye doğru kaynakları gösterir
+select  distinct level,SUBJECT_AREA, MAPPING_NAME, FROM_OBJECT_name Src, to_object_name Trg,from_object_field_name,to_object_field_name,connect_by_root from_object_name Tgt
+   FROM (select * from   (SELECT 
+SUBJECT_ID, SUBJECT_AREA,MAPPING_ID,MAPPING_NAME,
+   TO_OBJECT_ID,
+   TO_OBJECT_TYPE,
+   to_object_instance_id,
+   to_object_name,
+   to_object_field_name,
+   FROM_OBJECT_ID,
+   FROM_OBJECT_TYPE, 
+   from_object_type_name,  
+   from_object_instance_id,
+   from_object_name,
+   from_object_field_name
+      FROM etlparam.REP_MAPPING_CONN_PORTS 
+      -- WHERE to_object_type_name <> 'Target Definition'
+UNION ALL
+    SELECT SUBJECT_ID,SUBJECT_AREA,MAPPING_ID,MAPPING_NAME,
+   -- shift the to-fields to from-fields 
+   FROM_OBJECT_ID,
+   FROM_OBJECT_TYPE,      
+   from_object_instance_id,
+   from_object_name,
+   from_object_field_name,
+  -- to-fields become null  
+   NULL,
+   NULL,
+   null,
+   null,
+   null,
+   null
+      FROM etlparam.REP_MAPPING_CONN_PORTS 
+     WHERE to_object_type_name = 'Source Definition')
+     where MAPPING_NAME = 'm_CNF_CUST_CHRN_PRED_BASE_DAILY_AUTO_PAYMENT') x
+--where connect_by_isleaf = 1
+CONNECT BY (prior x.to_object_name = x.from_object_name
+              and prior x.to_OBJECT_INSTANCE_ID = x.from_OBJECT_INSTANCE_ID
+               --and prior x.from_object_id = x.to_object_id
+             -- and prior x.from_OBJECT_FIELD_NAME=x.TO_OBJECT_FIELD_NAME
+               )
+  start with from_object_type_name = 'Source Definition' and FROM_OBJECT_name='sc_PCO_ORDER' and FROM_OBJECT_FIELD_NAME = 'ORDER_ID'
+ORDER BY 1, 2, 3, 4;
+     
+
+-- Ara işlemlere bakmadan parent source ve parent target ilişkisi verir 
+SELECT distinct REP_ALL_SOURCES.PARENT_SUBJECT_AREA,
+      SUBSTR(REP_ALL_MAPPINGS.MAPPING_NAME, 1, 40) AS mapping_name,
+      PMART_USER_REP_WIDGET_INST_SRC.mapping_ID,
+      SUBSTR(REP_ALL_SOURCES.PARENT_SOURCE_NAME, 1, 40) as parent_source_name,
+      SUBSTR(REP_ALL_TARGETS.PARENT_TARGET_NAME, 1, 40) as parent_target_name
+FROM INFAREP_EDW_DEV.REP_ALL_SOURCES,       
+   INFAREP_EDW_DEV.REP_ALL_TARGETS,       
+   INFAREP_EDW_DEV.REP_WIDGET_INST PMART_USER_REP_WIDGET_INST_SRC,       
+   INFAREP_EDW_DEV.REP_WIDGET_INST,       
+   INFAREP_EDW_DEV.REP_ALL_MAPPINGS
+WHERE PMART_USER_REP_WIDGET_INST_SRC.WIDGET_ID = REP_ALL_SOURCES.SOURCE_ID
+AND (REP_ALL_MAPPINGS.MAPPING_ID = REP_WIDGET_INST.MAPPING_ID)
+AND (REP_ALL_MAPPINGS.MAPPING_ID = PMART_USER_REP_WIDGET_INST_SRC.MAPPING_ID)
+AND (REP_WIDGET_INST.WIDGET_ID = REP_ALL_TARGETS.TARGET_ID)
+AND (REP_WIDGET_INST.SUBJECT_ID = REP_ALL_TARGETS.SUBJECT_ID)
+AND (PMART_USER_REP_WIDGET_INST_SRC.SUBJECT_ID = REP_ALL_SOURCES.SUBJECT_ID)
+AND PMART_USER_REP_WIDGET_INST_SRC.WIDGET_TYPE_NAME = 'Source Definition'
+AND REP_WIDGET_INST.WIDGET_TYPE_NAME = 'Target Definition'
+AND REP_ALL_SOURCES.PARENT_SOURCE_NAME='T_MUSTERI'
+--AND INFAREP_EDW_DEV.REP_ALL_SOURCES.PARENT_SUBJECT_AREA = ''
+order by SUBSTR(REP_ALL_MAPPINGS.MAPPING_NAME, 1, 40),          
+      SUBSTR(REP_ALL_SOURCES.PARENT_SOURCE_NAME, 1, 40),         
+      SUBSTR(REP_ALL_TARGETS.PARENT_TARGET_NAME, 1, 40)
+      
+SELECT * FROM etlparam.REP_MAPPING_CONN_PORTS      
+          
+select sub.subj_name as folder,map.mapping_id,map.version_number, map.mapping_name, wi.instance_name,tf.target_name as target_field_name,
+cp.from_object_name,cp.from_object_field_name
+from INFAREP_EDW_DEV.opb_mapping map,INFAREP_EDW_DEV.opb_subject sub,INFAREP_EDW_DEV.opb_widget_inst wi,
+INFAREP_EDW_DEV.opb_object_type ot,INFAREP_EDW_DEV.opb_targ targ,INFAREP_EDW_DEV.opb_widget_dep wd,INFAREP_EDW_DEV.opb_targ_fld tf,
+etlparam.REP_MAPPING_CONN_PORTS CP --etlparam.REP_ALL_SOURCE_FLDS sf
+where map.subject_id = sub.subj_id
+and map.version_number = wi.version_number
+and map.mapping_id = wi.mapping_id
+and wi.widget_type = ot.object_type_id
+and wi.widget_id = targ.target_id
+and wi.VERSION_NUMBER=targ.VERSION_NUMBER
+and map.mapping_id = wd.mapping_id 
+and wi.instance_id= wd.to_instance_id
+and wi.widget_id = tf.target_id 
+and wd.to_field_id =tf.fldid
+and wd.from_field_id = CP.FROM_FIELD_ID
+AND WD.FROM_INSTANCE_ID = CP.FROM_OBJECT_INSTANCE_ID
+and cp.MAPPING_ID = map.mapping_id
+and cp.subject_id = map.subject_id
+and wd.VERSION_NUMBER = tf.VERSION_NUMBER
+and ot.object_type_name = 'Target Definition'
+AND targ.VERSION_NUMBER = tf.VERSION_NUMBER
+and targ.target_name = 'PTY_CUSTOMER'
+and tf.target_name = 'PARTY_ID'
+AND map.IS_VISIBLE = 1
+and map.mapping_id=564
+order by mapping_id
+
+
+select * FROM etlparam.REP_SRC_TBL_FLDS 
+where TABLE_NAME = 'T_MUSTERI'
+order by column_number
+
+select * FROM etlparam.REP_ALL_TARGET_FLDS 
+
+select FROM_INSTANCE_ID,F. FROM etlparam.REP_ALL_SOURCE_FLDS F where source_name='T_MUSTERI'
+
+select * from INFA_MAP_TABLES_VW
+
+
+------------------------------------------------------
+SQL_DB
+------------------------------------------------------
+
+-- Seçtiğiniz bir sql_id nin ne zaman çalıştığını execution planını gösterir
+SELECT machine, username,ses.SQL_ID,ses.dbid,ses.snap_id,sql_count,mn,av,mx,max_run_time, 
+       txt.sql_text,
+       DBMS_XPLAN.DISPLAY_plan('dba_hist_sql_plan', NULL, 'TYPICAL', 'sql_id = '''||ses.SQL_ID||''' AND dbid = '||ses.DBID) plan,
+       DBMS_XPLAN.DISPLAY_AWR(ses.SQL_ID) awr_plan
+         FROM DBA_HIST_SQLTEXT TXT,DBA_USERS usr,
+  (select
+   sql_id,dbid,snap_id,machine, user_id,
+   count(*) sql_count,
+   round(min(delta),0) mn,
+   round(avg(delta),0) av,
+   round(max(delta),0) mx,
+   substr(max(times),12) max_run_time
+from (
+   select
+        sql_id,
+        dbid,
+        snap_id,
+        machine, 
+        user_id,
+        sql_exec_id,
+        max(delta) delta ,
+        -- lpad sets a fixed width on delta so it can be
+        -- stripped off above with substr
+        -- delta in "times" is just for sorting not displaying
+        lpad(round(max(delta),0),10) || ' ' ||
+        to_char(min(start_time),'YY-MM-DD HH24:MI:SS')  || ' ' ||
+        to_char(max(end_time),'YY-MM-DD HH24:MI:SS')  times
+   from ( select
+              sql_id,dbid,
+              machine,user_id,
+              snap_id,
+              sql_exec_id,
+              cast(sample_time as date)     end_time,
+              cast(sql_exec_start as date)  start_time,
+              ((cast(sample_time    as date)) -
+               (cast(sql_exec_start as date))) * (3600*24) delta
+           from
+              dba_hist_active_sess_history
+        )     
+   group by sql_id,dbid,snap_id,machine, user_id,sql_exec_id
+)
+group by sql_id,dbid,snap_id,machine, user_id
+order by mx) ses       
+        where ses.SQL_ID = TXT.SQL_ID
+        and usr.USER_ID = ses.USER_ID
+        --and trunc(start_date) = TO_DATE ('20181015', 'YYYYMMDD') 
+        and machine like 'KFS%'
+        and username like '%SAND%'
+        and ses.sql_id='3fw44tgk4phsm'
+
+-- Seçtiğiniz bir sql_id nin ne zaman çalıştığını execution planını gösterir
+SELECT machine, username,ses.SQL_ID,ses.snap_ID, STAT.*,
+       txt.sql_text,
+       (select DBMS_XPLAN.DISPLAY_plan('dba_hist_sql_plan', NULL, 'TYPICAL', 'sql_id = '''||STAT.SQL_ID||''' AND dbid = '||STAT.DBID) from dual) plan
+         FROM (  SELECT SQL_ID,SNAP_ID,DBID,
+                 MIN (BEGIN_INTERVAL_TIME)
+                     START_DATE,
+                 MAX (END_INTERVAL_TIME)
+                     END_DATE,
+                 SUM (ELAPSED_TIME_DELTA / 1000000) / 60 / 60
+                     AS TOTAL_ELAPSED_TIME_H,
+                     round(SUM (ELAPSED_TIME_DELTA / 1000000) / 60 ,2)
+                     AS TOTAL_ELAPSED_TIME_M
+            FROM (  SELECT STAT.SQL_ID,
+                           PLAN_HASH_VALUE,
+                           PARSING_SCHEMA_NAME,
+                           ELAPSED_TIME_DELTA,
+                           STAT.SNAP_ID,
+                           STAT.DBID,
+                           SS.BEGIN_INTERVAL_TIME,
+                           SS.END_INTERVAL_TIME
+                      FROM DBA_HIST_SQLSTAT STAT, DBA_HIST_SNAPSHOT SS
+                     WHERE     1 = 1
+                           AND SS.DBID = STAT.DBID
+                           AND SS.INSTANCE_NUMBER = STAT.INSTANCE_NUMBER
+                           AND STAT.SNAP_ID = SS.SNAP_ID
+                  ORDER BY ELAPSED_TIME_DELTA DESC) mn
+           WHERE 1=1 
+        GROUP BY sql_id,SNAP_ID,DBID) STAT,DBA_HIST_SQLTEXT TXT,DBA_USERS usr,
+        (select distinct sql_id, machine,user_id,snap_id,dbid from  DBA_HIST_ACTIVE_SESS_HISTORY) ses       
+        where STAT.SQL_ID = TXT.SQL_ID
+        and ses.SQL_ID = STAT.SQL_ID
+        and ses.snap_id = STAT.snap_id
+        and ses.dbid = STAT.dbid
+        and usr.USER_ID = ses.USER_ID
+        --and trunc(start_date) = TO_DATE ('20181015', 'YYYYMMDD') 
+        and machine like 'KFS%'
+        and username like '%SAND%'
+        and STAT.sql_id='3fw44tgk4phsm'
+order by TOTAL_ELAPSED_TIME_H desc
+
+--aradığınız bir sql in execution planını bulabilirsiniz 
+select t.plan_table_output 
+from 
+DBA_HIST_SQLTEXT v,
+TABLE(DBMS_XPLAN.DISPLAY('gv$sql_plan_statistics_all', NULL, 'ADVANCED ALLSTATS LAST', 'sql_id = '''||v.sql_id||'''')) t
+where sql_id='7gzcdxb9drpf8'
+-- AND v.loaded_versions > 0
+
+select 
+DBMS_XPLAN.DISPLAY_plan('gv$sql_plan_statistics_all', NULL, 'ADVANCED ALLSTATS LAST', 'sql_id = '''||v.sql_id||'''') t
+from 
+DBA_HIST_SQLTEXT v
+where sql_id='7gzcdxb9drpf8'
+
+SELECT RPAD('Inst: '||v.inst_id, 9)||' '||RPAD('Child: '||v.child_number, 11) inst_child, t.plan_table_output
+FROM gv$sql v,
+TABLE(DBMS_XPLAN.DISPLAY('gv$sql_plan_statistics_all', NULL, 'ADVANCED ALLSTATS LAST', 'inst_id = '||v.inst_id||' AND sql_id = '''||v.sql_id||''' AND child_number = '||v.child_number)) t
+WHERE v.sql_id = '&&sql_id.'
+AND v.loaded_versions > 0;
+
+--atılan sql in execution planını gösterir
+select dbms_sqltune.report_sql_monitor from dual;
+
+
+select * from v$fixed_table
+where lower(name) like '%session%'
+
+select * from dictionary
+where lower(table_name) like '%session%hist%'
+
+select * from V$SESSION_WAIT_HISTORY
+
+select * from GV$SQL_PLAN_STATISTICS_ALL where sql_id='3fw44tgk4phsm'
+
+select * from v$sqltext where sql_id='3fw44tgk4phsm'
+
+select * from v$sql where sql_id='3fw44tgk4phsm'
+
+select * from v$sql_plan where sql_id='3fw44tgk4phsm'
+
+select * from v$sql_plan_monitor where sql_id='3fw44tgk4phsm'
+
+select * from V$ACTIVE_SESSION_HISTORY where sql_id='3fw44tgk4phsm'
+
+select * from DBA_HIST_ACTIVE_SESS_HISTORY where sql_id='3fw44tgk4phsm'
+
+
+select * from DBA_HIST_SQLTEXT where sql_id='3fw44tgk4phsm'
+
+select * from dba_hist_sql_plan where sql_id='3fw44tgk4phsm'
+
+For example, the following displays the plan information for a SQL_ID in AWR:
+You can retrieve the appropriate value for a SQL statement of interest by querying SQL_ID in the
+DBA_HIST_SQLTEXT column.
+SELECT PLAN_TABLE_OUTPUT
+FROM TABLE (DBMS_XPLAN.DISPLAY_AWR('3fw44tgk4phsm'));
+
+select * from table(dbms_xplan.display_awr('3fw44tgk4phsm'));
+
+
+DBMS_XPLAN.DISPLAY_CURSOR(
+   sql_id            IN  VARCHAR2  DEFAULT  NULL,
+   cursor_child_no   IN  NUMBER    DEFAULT  0, 
+   format            IN  VARCHAR2  DEFAULT  'TYPICAL');
+
+SELECT * FROM TABLE(DBMS_XPLAN.display_cursor(sql_id=>'3fw44tgk4phsm',
+                                   format=>'ALLSTATS LAST +outline')); 
+
+select plan_table_output
+from v$sql s,
+table(dbms_xplan.display_cursor(s.sql_id,s.child_number, 'all')) t
+where SQL_ID='8bvu39hjj800m';
+
+
+select * --SQL_HANDLE, PLAN_NAME, ACCEPTED
+from dba_sql_plan_baselines
+where sql_id ='3fw44tgk4phsm';
+
+
+-- Find sessions with the highest CPU consumption.
+SELECT s.sid, s.serial#, p.spid as "OS PID",s.username, s.module,s.sql_id,
+st.value/100 as "CPU sec"
+FROM v$sesstat st, v$statname sn, v$session s, v$process p
+WHERE sn.name = 'CPU used by this session'
+AND st.statistic# = sn.statistic#
+AND st.sid = s.sid
+AND s.paddr = p.addr
+AND s.last_call_et < 1800
+AND s.logon_time > (SYSDATE - 240/1440)
+ORDER BY st.value;
+
+-- Find sessions with the highest waits of a certain type.
+SELECT s.sid, s.serial#, p.spid as "OS PID", s.username, s.module,
+se.time_waited
+FROM v$session_event se, v$session s, v$process p
+WHERE se.event = '&event_name'
+AND s.last_call_et < 1800
+AND s.logon_time > (SYSDATE - 240/1440)
+AND se.sid = s.sid
+AND s.paddr = p.addr
+ORDER BY se.time_waited;
+
+-- Find sessions with the highest DB time
+SELECT s.sid, s.serial#, p.spid as "OS PID", s.username, s.module,
+st.value/100 as "DB Time (sec)", stcpu.value/100 as "CPU Time (sec)",
+round(stcpu.value / st.value * 100,2) as "%CPU"
+FROM v$sesstat st, v$statname sn, v$session s, v$sesstat stcpu,
+v$statname sncpu, v$process p
+WHERE sn.name = 'DB time'
+AND st.statistic# = sn.statistic#
+AND st.sid = s.sid
+AND sncpu.name = 'CPU used by this session'
+AND stcpu.statistic# = sncpu.statistic#
+AND stcpu.sid = st.sid
+AND s.paddr = p.addr
+AND s.last_call_et < 1800
+AND s.logon_time > (SYSDATE - 240/1440)
+AND st.value > 0;
+
+Using SQL Trace:
+DBMS_MONITOR.DATABASE_TRACE_ENABLE
+DBMS_SESSION.SET_SQL_TRACE
+ALTER SESSION SET SQL_TRACE
+Using End-to-End application tracing:
+DBMS_MONITOR.CLIENT_ID_STAT_ENABLE
+DBMS_MONITOR.SERV_MOD_ACT_STAT_ENABLE
+DBMS_MONITOR.SESSION_TRACE_ENABLE
+DBMS_MONITOR.DATABASE_TRACE_ENABLE
+
+
+SELECT PLAN_TABLE_OUTPUT
+FROM TABLE (DBMS_XPLAN.DISPLAY_AWR('6s703hj6tqqna'));
+
+For example, the following displays the plan information for a SQL_ID in AWR:
+select * from table(dbms_xplan.display_awr('dvza55c7zu0yv'));
+You can retrieve the appropriate value for a SQL statement of interest by querying SQL_ID in the
+DBA_HIST_SQLTEXT column.
+
+-- long running query
+SELECT s.SID,
+s.serial#,
+s.machine,
+s.USERNAME,
+ROUND(sl.elapsed_seconds/60) || ':' ||
+MOD(sl.elapsed_seconds,60) elapsed,
+ROUND(sl.time_remaining/60) || ':' ||
+MOD(sl.time_remaining,60) remaining,
+ROUND(sl.sofar/decode(sl.totalwork,0,1,sl.totalwork)*100, 2) progress_pct,
+sl.totalwork,
+s.SQL_ID,
+s.STATUS
+FROM v$session s,
+v$session_longops sl
+WHERE s.SID = sl.SID
+AND s.serial# = sl.serial#
+ORDER BY 4 DESC
+
+And then run the following query 
+
+SELECT a.sql_text
+FROM v$sqltext a,
+v$session b
+WHERE a.address = b.sql_address
+AND a.hash_value = b.sql_hash_value
+AND b.sid = 2579 --> From above sql
+ORDER BY a.piece;
+
+
+select sesion.sid,
+       sesion.username,
+       optimizer_mode,
+       hash_value,
+       address,
+       cpu_time,
+       round(elapsed_time/60,2),
+       sql_text,
+       sesion.STATUS,
+       sesion.osuser,
+       sesion.machine,
+       sesion.program,
+       TO_CHAR(sesion.logon_Time,'DD-MON-YYYY HH24:MI:SS') AS logon_time
+  from v$sqlarea sqlarea, v$session sesion
+where sesion.sql_hash_value = sqlarea.hash_value
+   and sesion.sql_address    = sqlarea.address
+   and sesion.username is not null
+   
+  
+ -- In Flight SQL 
+SELECT nvl(ses.username,'ORACLE PROC')||' ('||ses.sid||')' USERNAME,
+       SID,   
+       MACHINE, 
+       REPLACE(SQL.SQL_TEXT,CHR(10),'') STMT, 
+      ltrim(to_char(floor(SES.LAST_CALL_ET/3600), '09')) || ':'
+       || ltrim(to_char(floor(mod(SES.LAST_CALL_ET, 3600)/60), '09')) || ':'
+       || ltrim(to_char(mod(SES.LAST_CALL_ET, 60), '09'))    RUNT 
+  FROM V$SESSION SES,   
+       V$SQLtext_with_newlines SQL 
+ where SES.STATUS = 'ACTIVE'
+   and SES.USERNAME is not null
+   and SES.SQL_ADDRESS    = SQL.ADDRESS 
+   and SES.SQL_HASH_VALUE = SQL.HASH_VALUE 
+   and Ses.AUDSID <> userenv('SESSIONID') 
+ order by runt desc, 1,sql.piece;
+
+ 
+ SELECT /*+ RULE */
+s.sid,
+s.serial#,
+p.spid "OS SID",
+s.sql_hash_value "HASH VALUE",
+s.username "ORA USER",
+s.status,
+s.osuser "OS USER",
+s.machine,
+s.terminal,
+s.type,
+s.program,
+s.logon_time,
+s.last_call_et,
+s.sql_id,
+l.id1,
+l.id2,
+decode(l.block,0,'WAITING',1,'BLOCKING') block,
+decode(
+l.LMODE,1,'No Lock',
+2,'Row Share',
+3,'Row Exclusive',
+4,'Share',
+5,'Share Row Exclusive',
+6,'Exclusive',null) lmode,
+decode(
+l.REQUEST,1,'No Lock',
+2,'Row Share',
+3,'Row Exclusive',
+4,'Share',
+5,'Share Row Exclusive',
+6,'Exclusive',null) request ,
+round(l.ctime/60,2) "MIN WAITING",
+l.type
+FROM v$process p, v$session s, v$Lock l
+where p.addr = s.paddr
+and s.sid=l.sid
+and
+(l.id1,l.id2,l.type) in
+(SELECT l2.id1, l2.id2, l2.type
+  FROM V$LOCK l2
+  WHERE l2.request<>0)
+order by l.id1,l.id2,l.block desc;
+
+
+
+This one shows SQL that is currently "ACTIVE":-
+
+select S.USERNAME, s.sid, s.osuser, t.sql_id, sql_text
+from v$sqltext_with_newlines t,V$SESSION s
+where t.address =s.sql_address
+and t.hash_value = s.sql_hash_value
+and s.status = 'ACTIVE'
+and s.username <> 'SYSTEM'
+order by s.sid,t.piece
+
+This shows locks. Sometimes things are going slow, but it is because it is blocked waiting for a lock:
+
+select
+  object_name, 
+  object_type, 
+  session_id, 
+  type,         -- Type or system/user lock
+  lmode,        -- lock mode in which session holds lock
+  request, 
+  block, 
+  ctime         -- Time since current mode was granted
+from
+  v$locked_object, all_objects, v$lock
+where
+  v$locked_object.object_id = all_objects.object_id AND
+  v$lock.id1 = all_objects.object_id AND
+  v$lock.sid = v$locked_object.session_id
+order by
+  session_id, ctime desc, object_name
+
+/*This is a good one for finding long operations (e.g. full table scans). 
+If it is because of lots of short operations, nothing will show up.*/
+SELECT sid, to_char(start_time,'hh24:mi:ss') stime, 
+message,( sofar/decode(totalwork,0,1,totalwork))* 100 percent 
+FROM v$session_longops
+WHERE sofar/decode(totalwork,0,1,totalwork) < 1
+
+İyi alışmalar,
+
+---------------------------------------------------------
+SQLIYILESTIRME_GENELBILGILER
+---------------------------------------------------------
+
+
+
+TEMEL SQL İYİLEŞTİRME TEKNİKLERİ
+
+Genel Bilgiler
+
+Ekim 2018
+
+
+
+
+
+
+
+
+
+
+
+ORACLE SQL STATEMENT İŞLETİMİ
+Bu kısımda bir SQL cümleciğinin ORACLE tarafından nasıl çalıştırıldığı açıklanmaya çalışılmıştır.Bu şekilde bazı coding standartları belirlenerek SQL statementlarının parse ve optimize edilmesi işlemleri performanslı hale getirilebilir.
+
+SHARED SQL AREAS				
+
+			Cursor for				Cursor for
+			SELECT statement 2			SELECT statement 1
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Shared SQL area içinde, her SQL cümleciği kendine ait kısımda parse edilir. Bu kısım context area ya da cursor olarak bilinir.
+Context Area da (Cursor da) aşağıdaki bilgiler tutulur.
+•	Parsed statement (static,dynamic, and recursive SQL, program units – procedures,triggers)
+•	Execution Plan
+•	Reference objelerin listesi
+
+Eğer iki kullanıcı aynı SQL statement’ı kullanıyorsa, bu aynı cursor’ı kullanacakları anlamına gelir.
+
+
+SQL SATEMENT PROCESSING FAZLARI:
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+PARSE PHASE
+
+•	Aynı statement’ın daha önce shared pool da olup olmadığı search edilir.
+•	Syntax check’i yapılır.
+•	Semantic check’i yapılır (SQL statement’ında referans edilen objelerin valid ve security constraint’lerini sağlayıp sağlamadığının check’i)
+•	Bir view üzerinde tanımlı olan SQL statement’ının underlying table’a göre yeniden oluşturulması, subquery’i içeren statementların join şeklinde rewrite edilmesi.
+•	Execution plan’ın belirlenmesi.
+
+BIND PHASE
+
+•	Statement’larda refer edilen bind variable’ları kontrol edilir.
+•	Her bind variable için değer ataması yapılır.
+
+NOT: Oracle bind variable değerlerini statement’ın optimizasyonu sırasında bilmemektedir. Bu SQL statement larını tekrar tekrar parse edilmesini engellediği için hem zaman  hem de memory de yer getirisi sağlar.
+
+EXECUTE PHASE
+
+•	Execution plan uygulanır.
+•	Gerekli IO  perform edilir.
+
+FETCH
+
+•	Query sonucunda oluşan rowlar döndürülür.
+•	Eğer query sort gerektiriyosa, sort gerçekleştirilir.
+
+
+ 
+ 
+ 
+SQL OPTIMIZATION
+•	Optimizer amacı SQL deyimlerinin performansını optimize etmektir.
+•	Optimizer, bir SQL kod cümleciği için otomatik olarak en hızlı execution yöntemini seçmeye çalışır.
+
+ 
+SQL ROW SOURCE GENERATİON
+
+•	The purpose of the optimizer is to optimize the performance of SQL statements.
+•	The optimizer attempts to automatically pick the fastest method of execution for a SQL code statement.
+•	During the optimization stage, Oracle Database must perform a hard parse at least once for every unique DML statement and it performs the optimization during this parse. 
+
+•	The row source generator receives an optimal execution plan from the optimizer and produces an iterative execution plan that is usable by the rest of the database.
+•	The execution plan takes the form of a combination of steps. 
+•	Each step returns a row set. 
+•	A row source is a row set returned by a step in the execution plan along with a control structure that can iteratively process the rows. 
+•	The row source can be a table, view, or result of a join or grouping operation.
+•	The row source generator produces a row source tree, which is a collection of row sources. 
+
+
+SQL ROW SOURCE GENERATİON: EXAMPLE
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+SQL EXECUTION
+
+•	During execution, the SQL engine executes each row source in the tree produced by the row source generator.
+•	Execution tree is a tree diagram that shows the flow of row sources from one step to another in an execution plan. 
+•	When you read a plan tree you should start from the bottom up.
+
+
+
+
+
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ 
+
+
+
+ 
+QUERY TRANSFORMER
+
+•	Determines whether it is advantageous to rewrite the original SQL statement into a semantically 
+equivalent SQL statement that can be processed more efficiently
+•	Possible query transformation techniques:
+	OR expansion
+	Subquery unnesting (SU)
+	Complex view merging (CVM)
+	Join predicate push down (JPPD)
+	Transitive closure
+	IN into EXISTS (semijoins)
+	NOT IN into NOT EXISTS (antijoins)
+	Filter push down (FPD)
+
+
+OR TRANSFORMASYONU:
+SQL> SELECT * FROM emp
+     2> WHERE job =’CLERK’ OR deptno=10;
+statement’ı aşağıdaki hale gelebilir.
+SQL> SELECT * FROM emp
+     2> WHERE job=’CLERK’
+     3> UNION ALL
+     4> SELECT * FROM emp
+     5> WHERE deptno=10 and job<>’CLERK’;
+Most restrictive condition’ın OR dan önce konulması, daha az restrictive olan predicate’lerin filter edilme zamanını azaltacaktır.
+•	VIEW Kullanan Statementların Transformasyonu:
+
+Optimizer view içeren bir query’i için en iyi planı oluşturmaya çalışırken aşağıdakilerden birini kullanabilir.
+•	View’a access eden query’i view’a define eden query’e merge etmek.
+•	View’ı define eden query’i view’a access edene query’e merge etmek.
+
+Örneğin:
+SQL > CREATE VIEW emp_comm
+> AS SELECT * FROM emp WHERE comm >0;
+SQL> SELECT ename FROM emp_comm
+> WHERE deptno=30
+ Optimizer bu query’i view’ın query’sini accessing query’e merge ederek kullanacaktır.
+SQL > SELECT ename FROM emp
+2> WHERE comm>0 AND deptno =30;
+•	SUBQUERY’I TRANSFORMASYONU:
+SQL> SELECT * FROM big_emp
+     2> WHERE deptno IN
+     3> (SELECT deptno FROM big_dept);
+Optimizer yukarıdaki query’i aşağıdaki join statemant’ına çevirecektir.
+SQL> SELECT big_emp.* FROM big_emp,big_dept
+     2> WHERE big_emp.deptno=big_dept.deptno;
+Yukarıdaki örnekte de açıklandığı gibi kompleks statementlar mümkün olduğunca eşit join statementlara çevrilmelidir.
+
+Transformer: Transitivity Example
+• Original query:
+SELECT *
+FROM emp, dept
+WHERE emp.deptno = 20 AND emp.deptno = dept.deptno;
+• Equivalent transformed query:
+SELECT *
+FROM emp, dept
+WHERE emp.deptno = 20 AND emp.deptno = dept.deptno
+AND dept.deptno = 20;
+
+Transformer: Predicate Pushing Example
+• Original query:
+CREATE VIEW two_emp_tables AS
+SELECT empno, ename, job, sal, comm, deptno FROM emp1
+UNION
+SELECT empno, ename, job, sal, comm, deptno FROM emp2;
+
+SELECT ename FROM two_emp_tables WHERE deptno = 20;
+
+• Equivalent transformed query:
+SELECT ename
+FROM ( SELECT empno, ename, job,sal, comm, deptno
+FROM emp1 WHERE deptno = 20
+UNION
+SELECT empno, ename, job,sal, comm, deptno
+FROM emp2 WHERE deptno = 20 );
+
+
+Query Estimator: Selectivity and Cardinality
+
+•	Selectivity, Bir predicate veya predicate lerin bileşimine göre alınan satırların tahmini bir oranıdır.
+Selectivity, 0 ile 1 arasında kalan bir değer atar!.  Bunun tutarlı olması için tablo analizlerinin olması hatta kolon histogramlarının olması önemlidir.
+
+Selectivity = Bir şartı sağlayan satır sayısı / Toplam satır sayısı
+
+•	Execution planda belirli bir işlem tarafından alınan satırların beklenen sayısıdır.
+the execution plan:
+
+Cardinality = Toplam satır sayısı * Selectivity
+
+
+•	Selectivity 0.0 ile 1.0 arasında bir değer olarak ifade edilir.
+•	Selectivity computation:
+	If no statistics: Use dynamic statistics.
+	If no histograms: Assume even distribution of rows.
+
+
+Importance of Selectivity and Cardinality
+•	Selectivity affects the estimates of I/O cost.
+•	Selectivity affects the sort cost.
+•	Cardinality is important to determine join, filter, and sort costs.
+•	If incorrect selectivity and cardinality are used, the optimizer estimates the plan cost incorrectly.
+
+ 
+
+CONTEXT AREA (CURSOR) PAYLAŞIMI
+Cursor paylaşımının faydaları 
+•	Parse zamanının azalması
+•	Memory ‘nin verimli kullanılması. Server’a faklı connection lardan gelen aynı SQL cümlecikleri için yeni bir context area ayrılmıyor.
+
+CONTEXT AREA (CURSOR ) PAYLAŞIMI NASIL SAĞLANIR?
+•	Sadece identical SQL statementlar aynı cursor’ı kullanabilir.
+•	SQL statemenları tamamiyle birbirinin aynısı olmalıdır. (lower case - upper case, spaces, tabs, carriage returns, comments)
+(Eğer iki statement arasında lower case-upper case farkı varsa, tab sayıları ya da space      sayıları farklıysa bu statement lar identical değildir.)
+•	SQL statement’da refer edilen objeler birbirlerinin aynısı olmalıdır.
+•	Statement’da kullanılaak olan bind variable ların tipi aynı olmalıdır.
+
+Yukarıdaki maddeleri sağlayabilmek için yapılabilecekler:
+•	Stored Procedure, Package kullanarak generic code yazılımına gidilmeli.
+
+Database de kod tutulmuyorsa, database’e gönderilecek query’lerde 
+	statement
+	space
+	comment
+	object reference
+	bind variable
+
+kullanımlarında standardizasyona gidilmelidir.
+Örnekler:
+1.	Aşağıdaki iki SQL cümleciği sonuç olarak aynı result seti döndürse bile,  
+Bu SQL cümlecikleri identical değildir.
+SQL> select * from employees where emp_id=70727;
+SQL> select * from EMPLOYEES where EMP_ID = 70727;
+2.	Aşağıdaki employees tablosu farklı userlara ait olduğu için SQL cümlecikleri identical değildir.
+
+SQL> select * from employees where EMP_ID=70727;
+SQL> select * from employees where EMP_ID=70727;
+3.	Bind variable kullanıldığı için aşağıdaki SQL  cümlecikleri identicaldır.
+
+select * from employees where emp_id = :c
+select * from employees where emp_id = :d
+Her iki cümlecik de:
+select * from employees where emp_id = :b1     formuna çevrilir.
+
+GENEL KURALLAR:
+İyi bir SQL cümleciği yazmak için aşağıdaki noktalara dikkat edilmelidir.
+•	Non–Equality  predicates:
+Mümkün olduğunca equality condition’ı kullanılmalıdır. Equality conditionları non-equality conditionlara göre daha hızlı çalışırlar. Örneğin mümkün olduğunca < yerine <= kullanılmalıdır.
+•	Compound Predicates:
+Predicate’ler mümkün olduğunca AND operator’u kullanılarak link edilmelidir. OR kullanımından mümkün olduğunca OR kullanımından kaçınılmalıdır. OR statementlerı UNION ALL ile compound statementlara çevrilir.Eğer her OR predicate index kullanıyorsa, bu indexler birden fazla kullanılır ve sonuç merge edilir. Ancak statementlardan herhangi biri index kullanmıyorsa ve table scan yapıyorsa, optimizer tüm predicate’lar için tablescan’ı seçecektir.
+•	Group Functions:
+
+Bazı kayıtları exclude etmek için HAVING yerine, WHERE kullanılmalıdır. HAVING’in uygun olmayan kullanımı response zamanını arttıracaktır.
+
+•	DISTINCT
+
+DISTINCT kullanımı her zaman sort işlemini gerektirir. Eğer DISTINCT statement’ı çok sayıda row çeviriyorsa, sort işlemi için temporary segmentlerin yaratılması gerekecektir. Bunun sonucu olarak disk io’su yapılacaktır ve response zamanı artacaktır. Bu nedenle DISTINCT kullanımı gerekmedikçe yapılmamalıdır.
+
+•	DECODE 
+
+DECODE function ‘I bir tablo üzerinde yapılacak iki query’i tek query’e indirmede kullanılabilir.
+
+Örneğin:
+
+SQL> SELECT SUM(sal) FROM emp WHERE deptno=10;
+
+SQL> SELECT SUM(sal) FROM emp WHERE deptno=20;
+
+SQL> SELECT SUM(DECODE(deptno,10,sal)) dept10,
+2		            SUM(DECODE(deptno,20,sal))dept20
+3	   FROM EMP;
+
+•	COMPLEX VIEWS
+
+Base tablolar gerekli bilgiyi sağladığında complex view ların kullanılmasından kaçınılmalıdır.
+
+Örneğin:
+
+SQL> CREATE OR REPLACE VIEW sales_emps AS
+2	SELECT d.loc, d.deptno, e.ename, e.job
+3	FROM dept d, emp e
+4	WHERE d.deptno = e.deptno
+5	AND d.dname = ‘SALES’;
+
+Aşağıda verilen query bilgiyi sadece DEPT tablosunu kullanarak sağlayabilecekken fazladan bir de EMP tablosuna access etmektedir. 
+
+SQL> SELECT loc,deptno FROM sales_emps
+
+Bu viewlar sık kullanılıyorsa bunlar sistemde resource ve performans kaybına neden olacaktırlar.
+
+
+•	Converting Data Types:
+
+Eğer bir SQL cümleciğindeki predicate datatype’ları mixed olarak kullanıyorsa. Oracle gerekli karşılaştırmayı yapabilmek için bunlardan birini convert etmek durumundadır. Aşağıdaki örnekler mixed datatype’larını içeren statementlardır.
+SELECT * FROM emp WHERE HIREDATE=’14-JAN-99’;
+SELECT * FROM emp WHERE EMPNO=’7936’;
+Oracle kolon’u ya da constant’ı convert etmeyi seçebilir. Eğer kolon seçilirse, o kolon üzerinde tanımlı olan index kullanılmayacaktır.
+INDEX KULLANIMINI ENGELLEYEN DURUMLAR:
+•	Compound statement’lar
+•	Belli başlı operator’ler
+•	!=
+•	IS NULL
+•	IS NOT NULL
+•	NOT IN - bir liste ile varilen
+•	LIKE - date ya da number tipinde bir kolon ile kullanılan
+•	LIKE - %char ile başlayan bir string ile kullanılan
+•	Eğer indexlenen kolon where cümleciğinde bir fonsiyonla modify edilerek kullanılıyorsa.
+•	Eğer indexlenen kolonun type ‘ı başka bir veri tipine conver ediliyorsa
+•	Eğer indexlenen kolon aynı tablo üzerindeki başka bir kolon ile > ya da < operator leri ile karşılaştırılıyorsa.
+
+Hızlandıran Kulanımlar
+alter session enable parallel dml;
+insert /*+append*/ into target (...) select ... from source;
+commit;
+
+Yukarıda direct path parallel insert yapıldığı için en hızlı kullanımdır.
+Fakat Küçük tablolar ve Küçük ölçekli değişikliklerde direct path kullanmamakta fayda var.
+Fragmentation’ a sebep olabilir.
+
+Not IN yerine Not Exists
+UNION yerine UNION ALL 
+REGEXP fonksiyonlarının kullanımı (https://docs.oracle.com/database/121/ADFNS/adfns_regexp.htm#ADFNS1003) 
+
+Analitik fonksiyon kullanımı hız sağlayacaktır.
+
+SELECT party_id,contract_id,eod_balance_tl,
+    SUM(eod_balance_tl) OVER (PARTITION BY party_id) AS cust_balance_tl, 
+    SUM(eod_balance_tl) OVER () AS Total_balance,
+    FIRST_VALUE(CASE WHEN eod_balance_tl > 100 THEN eod_balance_tl ELSE NULL END) IGNORE NULLS OVER (PARTITION BY party_id ORDER BY eod_balance_tl DESC) first_balance,
+    lead(eod_balance_tl) over (partition by party_id order by eod_balance_tl),
+    lag(eod_balance_tl) over (partition by party_id order by eod_balance_tl),
+    LAST_VALUE(CASE WHEN eod_balance_tl > 100 THEN eod_balance_tl ELSE NULL END) IGNORE NULLS OVER (PARTITION BY party_id ORDER BY eod_balance_tl DESC) last_balance,
+    FIRST_VALUE(eod_balance_tl) OVER (ORDER BY eod_balance_tl ROWS BETWEEN 1 PRECEDING AND CURRENT ROW) AS previous_bal,
+    LAST_VALUE(eod_balance_tl) OVER (ORDER BY eod_balance_tl ROWS BETWEEN CURRENT ROW AND 1 FOLLOWING) AS next_bal
+FROM edw.con_balance
+WHERE data_date = to_date (20170523,'YYYYMMDD')
+
+
+Cursor kullanmadan kolonları birleştirebilirsiniz.
+
+SELECT table_name, LISTAGG(column_name, ',') WITHIN GROUP (ORDER BY column_id) AS column_str
+FROM   dba_tab_columns
+WHERE owner='EDW'
+  AND table_name like '%LKP'
+GROUP BY table_name;
+
+Datayı analiz ederken çok büyük tablolarda APPROX_COUNT_DISTINCT kullanabilirsiniz.
+Kendi algoritması ile çok hızlı yaklaşık sonuç üretir.
+
+select 
+APPROX_COUNT_DISTINCT(party_id) AS "Unique of Customers" 
+FROM edw.con_balance
+WHERE data_date = to_date (20170523,'YYYYMMDD')
+union all
+select 
+COUNT (DISTINCT party_id) AS "Unique of Customers" 
+FROM edw.con_balance
+WHERE data_date = to_date (20170523,'YYYYMMDD')
+
+
+SELECT party_id,contract_id,eod_balance_tl 
+FROM (SELECT party_id,contract_id,eod_balance_tl,row_number() OVER (ORDER BY eod_balance_tl DESC NULLS LAST) rn 
+        FROM edw.con_balance
+       WHERE data_date = to_date (20170523,'YYYYMMDD')) 
+WHERE rn <=5 
+
+Yerine aşağıdaki ifade kullanılabilir
+
+SELECT party_id,contract_id,eod_balance_tl
+  FROM edw.con_balance
+ WHERE data_date = to_date (20170523,'YYYYMMDD')
+ORDER BY eod_balance_tl desc nulls last 
+FETCH FIRST 5 ROWS ONLY
+
+MATCH_RECOGNIZE ile tanımladığınız patternler ile tanımlayıp match ettirerek row bound aralığındaki dataya ulaşabilirsiniz. Aşağıda örneklerini görebilirsiniz.
+
+SELECT party_id,p_id  
+ , start_time 
+ , no_of_balance 
+ , fark 
+FROM edw.con_balance MATCH_RECOGNIZE 
+(PARTITION BY party_id 
+ ORDER BY data_date 
+ MEASURES MATCH_NUMBER() p_id, 
+ COUNT(*) AS no_of_balance, 
+ FIRST(data_date) start_time, 
+ LAST(eod_balance_tl) - FIRST(eod_balance_tl) fark 
+ PATTERN (b s*) 
+ DEFINE 
+s AS (s.eod_balance_tl - PREV(eod_balance_tl) <= 10000) ) 
+where party_id=33619280
+ORDER BY party_id, no_of_balance; 
+
+SELECT party_id,p_id  
+ , start_time 
+ , no_of_balance 
+ , fark 
+FROM edw.con_balance MATCH_RECOGNIZE 
+(PARTITION BY party_id , contract_id
+ ORDER BY data_date 
+ MEASURES MATCH_NUMBER() p_id, 
+ COUNT(*) AS no_of_balance, 
+ FIRST(data_date) start_time, 
+ LAST(eod_balance_tl) - FIRST(eod_balance_tl) fark 
+ PATTERN (b s*) 
+ DEFINE 
+s AS (s.eod_balance_tl - PREV(eod_balance_tl) <= 10000) ) 
+where party_id=33619280
+ORDER BY party_id, no_of_balance; 
+
+SELECT session_id 
+ , user_id 
+ , start_time 
+ , no_of_events 
+ , duration 
+FROM Events MATCH_RECOGNIZE 
+(PARTITION BY User_ID 
+ ORDER BY Time_Stamp 
+ MEASURES MATCH_NUMBER() session_id, 
+ COUNT(*) AS no_of_events, 
+ FIRST(time_stamp) start_time, 
+ LAST(time_stamp) - FIRST(time_stamp) duration 
+ PATTERN (b s*) 
+ DEFINE 
+s AS (s.Time_Stamp - PREV(Time_Stamp) <= 10) ) 
+ORDER BY user_id, session_id;
+Pivot kullanımı
+PIVOT işlevi, satırları sütunlara aktarır. Verileri ayrı satırlar halinde alır, toplar ve onu sütunlara dönüştürür.                          
+-- sample data
+with data as
+(
+  select 34 as id, 1 as an_id, 'FIRST NAME' as title, 
+    'ANDY' as full_title from dual union all
+  select 34 as id, 1 as an_id, 'LAST NAME' as title, 
+    'COOL' as full_title from dual union all
+  select 34 as id, 1 as an_id, 'FIRST & LAST' as title, 
+    'ANDY COOL' as full_title from dual union all
+  select 34 as id, 2 as an_id, 'FIRST NAME' as title, 
+    'SCHUMACK' as full_title from dual union all
+  select 34 as id, 2 as an_id, 'LAST NAME' as title, 
+    'LAST' as full_title from dual union all
+  select 34 as id, 2 as an_id, 'FIRST & LAST' as title, 
+    'SCHUMACK LAST' as full_title from dual union all
+  select 32 as id, 1 as an_id, 'FIRST NAME' as title, 
+    'MARIO' as full_title from dual union all
+  select 32 as id, 1 as an_id, 'LAST NAME' as title, 
+    'SANTI' as full_title from dual union all
+  select 32 as id, 1 as an_id, 'FIRST & LAST' as title, 
+    'MARIO SANTI' as full_title from dual
+)
+-- query
+select * from data
+pivot (min(full_title) for title in ('FIRST NAME', 'LAST NAME', 'FIRST & LAST'))
+order by id desc, an_id
+;
+
+
+        ID      AN_ID 'FIRST NAME'  'LAST NAME'   'FIRST & LAST
+---------- ---------- ------------- ------------- -------------
+        34          1 ANDY          COOL          ANDY COOL    
+        34          2 SCHUMACK      LAST          SCHUMACK LAST
+        32          1 MARIO         SANTI         MARIO SANTI  
+
+SELECT * FROM pivot_test;
+
+        ID CUSTOMER_ID PRODU   QUANTITY
+---------- ----------- ----- ----------
+         1           1 A             10
+         2           1 B             20
+         3           1 C             30
+         4           2 A             40
+         5           2 C             50
+         6           3 A             60
+         7           3 B             70
+         8           3 C             80
+         9           3 D             90
+        10           4 A            100
+
+10 rows selected.
+SELECT *
+FROM   (SELECT product_code, quantity
+        FROM   pivot_test)
+PIVOT  (SUM(quantity) AS sum_quantity FOR (product_code) IN ('A' AS a, 'B' AS b, 'C' AS c));
+
+A_SUM_QUANTITY B_SUM_QUANTITY C_SUM_QUANTITY
+-------------- -------------- --------------
+           210             90            160
+SELECT *
+FROM   (SELECT customer_id, product_code, quantity
+        FROM   pivot_test)
+PIVOT  (SUM(quantity) AS sum_quantity FOR (product_code) IN ('A' AS a, 'B' AS b, 'C' AS c))
+ORDER BY customer_id;
+
+CUSTOMER_ID A_SUM_QUANTITY B_SUM_QUANTITY C_SUM_QUANTITY
+----------- -------------- -------------- --------------
+          1             10             20             30
+          2             40                            50
+          3             60             70             80
+          4            100
+Eğer 11g de yapıyor olsaydık. Aşağıdaki gibi olacaktı.
+SELECT customer_id,
+       SUM(DECODE(product_code, 'A', quantity, 0)) AS a_sum_quantity,
+       SUM(DECODE(product_code, 'B', quantity, 0)) AS b_sum_quantity,
+       SUM(DECODE(product_code, 'C', quantity, 0)) AS c_sum_quantity
+FROM   pivot_test
+GROUP BY customer_id
+ORDER BY customer_id;
+
+PARTITION PRUNING
+Partition pruning performans özelliği denilebilir. Optimizer sql cümlelerindeki from ve where cümleciklerini analiz eder. Böylece gereksiz partitionlara takılmadan partition erişim listesi oluşur. Kısaca gereksiz partitionlar kullanılmaz.
+
+ 
+
+ADVANCED PARTITION PRUNING TECHNIQUES
+Oracle database pruning özelliği partition table içeren sql cümlelerini verimli bir şekilde yönetir.
+SELECT t.day_number_in_month, SUM(s.amount_sold)
+  FROM sales s, times t
+  WHERE s.time_id = t.time_id
+    AND t.calendar_month_desc='2000-12'
+  GROUP BY t.day_number_in_month;
+Eğer database times tablosu için bir nested loop join kullandıysa query, times tablosunda sadece ilgili satırlardaki partition a erişir. Pruning böylelikle geri planda gerçekleşir.
+Ama database full table access ile hash veya sort merge join yaptıysa bu mümkün olmaz. Eğer where satırındaki diğer tablo, partition lı tabloya göre küçükse ve partition lı tablo için partitionlar veya kayıtları azaltma beklentisi fazlaysa o zaman database recursive subquery kullanarak dinamik partition pruning kullanır. Buradaki subquery pruning kullanma kararı optimizer içinde cost-based kararıdır.
+
+Hash join örneği :
+Id| Operation                    |  Name |  Rows | Bytes| Cost (%CPU)|  Time  | Pstart | Pstop |
+--------------------------------------------------------------------------------------------------
+|  0| SELECT STATEMENT             |       |       |      | 761 (100)  |        |        |       |
+|  1|  HASH GROUP BY               |       |    20 | 640  | 761 (41)   |00:00:10|        |       |
+|* 2|   HASH JOIN                  |       | 19153 | 598K | 749 (40)   |00:00:09|        |       |
+|* 3|    TABLE ACCESS FULL         | TIMES |    30 |  570 |  17 (6)    |00:00:01|        |       |
+|  4|     PARTITION RANGE SUBQUERY |       |  918K | 11M  |   655 (33) |00:00:08| KEY(SQ)|KEY(SQ)|
+|  5|      TABLE ACCESS FULL       | SALES |   918 | 11M  |   655 (33) |00:00:08| KEY(SQ)|KEY(SQ)|
+--------------------------------------------------------------------------------------------------
+Predicate Information (identified by operation id):
+---------------------------------------------------
+PLAN_TABLE_OUTPUT
+--------------------------------------------------------------------------------------------------
+  2 - access("S"."TIME_ID"="T"."TIME_ID") 
+  3 - filter("T"."CALENDAR_MONTH_DESC"='2000-12')
+
+Id| Operation                    |  Name |  Rows | Bytes| Cost (%CPU)|  Time  | Pstart | Pstop |
+--------------------------------------------------------------------------------------------------
+|  0| SELECT STATEMENT             |       |       |      | 761 (100)  |        |        |       |
+|  1|  HASH GROUP BY               |       |    20 | 640  | 761 (41)   |00:00:10|        |       |
+|* 2|   HASH JOIN                  |       | 19153 | 598K | 749 (40)   |00:00:09|        |       |
+|* 3|    TABLE ACCESS FULL         | TIMES |    30 |  570 |  17 (6)    |00:00:01|        |       |
+|  4|     PARTITION RANGE SUBQUERY |       |  918K | 11M  |   655 (33) |00:00:08| KEY(SQ)|KEY(SQ)|
+|  5|      TABLE ACCESS FULL       | SALES |   918 | 11M  |   655 (33) |00:00:08| KEY(SQ)|KEY(SQ)|
+--------------------------------------------------------------------------------------------------
+Predicate Information (identified by operation id):
+---------------------------------------------------
+PLAN_TABLE_OUTPUT
+--------------------------------------------------------------------------------------------------
+  2 - access("S"."TIME_ID"="T"."TIME_ID") 
+  3 - filter("T"."CALENDAR_MONTH_DESC"='2000-12')
+
+Yukarıdaki execution plan sales tablosunda bir subquery kullanarak dinamik partition pruning gerçekleştiğini gösteriyor. Bunuda PSTART ve PSTOP kolonlarında KEY(SQ)  dan anlıyoruz.
+
+SELECT p.promo_name promo_name, (s.profit - p.promo_cost) profit
+FROM
+   promotions p,
+   ( SELECT
+      sales.promo_id,
+      SUM(sales.QUANTITY_SOLD * (costs.UNIT_PRICE - costs.UNIT_COST)) profit
+   FROM
+      sales, costs
+   WHERE
+      ((sales.time_id BETWEEN TO_DATE('01-JAN-1998','DD-MON-YYYY',
+                  'NLS_DATE_LANGUAGE = American') AND
+      TO_DATE('01-JAN-1999','DD-MON-YYYY', 'NLS_DATE_LANGUAGE = American')
+   OR
+      (sales.time_id BETWEEN TO_DATE('01-JAN-2001','DD-MON-YYYY',
+                  'NLS_DATE_LANGUAGE = American') AND
+      TO_DATE('01-JAN-2002','DD-MON-YYYY', 'NLS_DATE_LANGUAGE = American')))
+      AND sales.time_id = costs.time_id
+      AND sales.prod_id = costs.prod_id)
+   GROUP BY
+      sales.promo_id) s
+WHERE s.promo_id = p.promo_id
+ORDER BY profit
+DESC;
+Sales tablosu partition tablodur. Query deki bir koşul time_id için iki kısıt oluyor.Bunlar or ile bağlanmışlar. Bu OR kısıtı Partitionları prune etmede kullanılır ve sales ve cost tabloları arasında tek birleşim oluşturulur.
+| Id| Operation               |  Name    |Rows |Bytes |TmpSp|Cost(%CPU)| Time    | Pstart| Pstop |
+--------------------------------------------------------------------------------------------------
+|  0| SELECT STATEMENT        |          | 4   |  200 |     | 3556 (14)| 00:00:43|       |       |
+|  1|  SORT ORDER BY          |          | 4   |  200 |     | 3556 (14)| 00:00:43|       |       |
+|* 2|   HASH JOIN             |          | 4   |  200 |     | 3555 (14)| 00:00:43|       |       |
+|  3|    TABLE ACCESS FULL    |PROMOTIONS| 503 | 16599|     |    16 (0)| 00:00:01|       |       |
+|  4|    VIEW                 |          |   4 |   68 |     | 3538 (14)| 00:00:43|       |       |
+|  5|     HASH GROUP BY       |          |   4 |  164 |     | 3538 (14)| 00:00:43|       |       |
+|  6|      PARTITION RANGE OR |          | 314K|   12M|     |  3321 (9)| 00:00:40|KEY(OR)|KEY(OR)|
+|* 7|       HASH JOIN         |          | 314K|   12M| 440K|  3321 (9)| 00:00:40|       |       |
+|* 8|        TABLE ACCESS FULL| SALES    | 402K| 7467K|     |  400 (39)| 00:00:05|KEY(OR)|KEY(OR)|
+|  9| TABLE ACCESS FULL       | COSTS    |82112| 1764K|     |   77 (24)| 00:00:01|KEY(OR)|KEY(OR)|
+--------------------------------------------------------------------------------------------------
+Predicate Information (identified by operation id):
+--------------------------------------------------- 
+  2 - access("S"."PROMO_ID"="P"."PROMO_ID") 
+  7 - access("SALES"."TIME_ID"="COSTS"."TIME_ID" AND "SALES"."PROD_ID"="COSTS"."PROD_ID") 
+  8 - filter("SALES"."TIME_ID"<=TO_DATE('1999-01-01 00:00:00', 'yyyy-mm-dd hh24:mi:ss') AND 
+      "SALES"."TIME_ID">=TO_DATE('1998-01-01 00:00:00', 'yyyy-mm-dd hh24:mi:ss') OR 
+      "SALES"."TIME_ID">=TO_DATE('2001-01-01 00:00:00', 'yyyy-mm-dd hh24:mi:ss') AND 
+      "SALES"."TIME_ID"<=TO_DATE('2002-01-01 00:00:00', 'yyyy-mm-dd hh24:mi:ss'))
+Bir kolon sınır belirterek bölündüyse o zaman database fazladan pruning yapar.Eğer database belli bir partition da belli bir kısıt sağlanamıyor kesin sonucuna varırsa o partition atlanır. Böylelikle multiple columns da aralık sınır kısıtı getirilen durumlarda veya partitionlanan kolonlarda kısıt yoksa, database en iyi şekilde çalışmış olur.
+Partition pruning için RANGE veya LIST partition da range, LIKE, equality, ve IN 
+Eğer hash partition ise equality ve IN kullanılır.
+
+HOW TO IDENTIFY WHETHER PARTITION PRUNING HAS BEEN USED
+Whether Oracle uses partition pruning is reflected in the execution plan of a statement, either in the plan table for the EXPLAIN PLAN statement or in the shared SQL area.
+The partition pruning information is reflected in the plan columns PSTART (PARTITION_START) and PSTOP (PARTITION_STOP). For serial statements, the pruning information is also reflected in the OPERATION and OPTIONS columns.
+
+STATIC PARTITION PRUNING
+Oracle çoğu durumda statik partition pruning kullanır.
+Aşağıdaki durumlarda dinamik pruning kullanılır.
+•	Partition pruning subquery sonucunu kullanırsa
+•	Optimizer query i rewrite ile tekrar yazarsa ve pruning star transformation dan sonrasında oluşursa
+•	En etkili execution plan nested loop ise
+
+Execution planda PSTART ve PSTOP kolonları partitionın başlangıç ve bitiş değerlerini gösterir.
+Dinamik pruning dahil diğer partition durumları PSTART ve PSTOP kolonları ek bir özellikle birlikte key değerini gösterir.
+The following is an example:
+SQL> explain plan for select * from sales where time_id = to_date('01-jan-2001', 'dd-mon-yyyy');
+Explained.
+
+SQL> select * from table(dbms_xplan.display);
+PLAN_TABLE_OUTPUT
+----------------------------------------------------------------------------------------------
+Plan hash value: 3971874201
+----------------------------------------------------------------------------------------------
+| Id | Operation              | Name  | Rows | Bytes | Cost (%CPU)| Time     | Pstart| Pstop |
+----------------------------------------------------------------------------------------------
+|  0 | SELECT STATEMENT       |       | 673  | 19517 | 27      (8)| 00:00:01 |       |       |
+|  1 |  PARTITION RANGE SINGLE|       | 673  | 19517 | 27      (8)| 00:00:01 | 17    | 17    |
+|* 2 |   TABLE ACCESS FULL    | SALES | 673  | 19517 | 27      (8)| 00:00:01 | 17    | 17    |
+----------------------------------------------------------------------------------------------
+Predicate Information (identified by operation id):
+--------------------------------------------------- 
+   2 - filter("TIME_ID"=TO_DATE('2001-01-01 00:00:00', 'yyyy-mm-dd hh24:mi:ss'))
+This plan shows that Oracle accesses partition number 17, as shown in the PSTART and PSTOP columns. The OPERATION column shows PARTITION RANGE SINGLE, indicating that only a single partition is being accessed. If OPERATION shows PARTITION RANGE ALL, then all partitions are being accessed and effectively no pruning takes place. PSTART then shows the very first partition of the table and PSTOP shows the very last partition.
+An execution plan with a full table scan on an interval-partitioned table shows 1 for PSTART, and 1048575 for PSTOP, regardless of how many interval partitions were created.
+SQL> set timing on
+SQL> select sum(amount_sold) from sales_year where to_char(order_date,'yyyy')='2011';
+
+SUM(AMOUNT_SOLD)
+----------------
+      1825000000
+
+Elapsed: 00:00:05.15
+SQL> select plan_table_output from table(dbms_xplan.display_cursor);
+
+PLAN_TABLE_OUTPUT
+---------------------------------------------------------------------------------------------------
+SQL_ID  cv54q4mt7ajjr, child number 0
+-------------------------------------
+select sum(amount_sold) from sales_year where
+to_char(order_date,'yyyy')='2011'
+
+Plan hash value: 3345868052
+
+---------------------------------------------------------------------------------------------------
+| Id  | Operation            | Name       | Rows  | Bytes | Cost (%CPU)| Time     | Pstart| Pstop |
+---------------------------------------------------------------------------------------------------
+|   0 | SELECT STATEMENT     |            |       |       | 24384 (100)|          |       |       |
+|   1 |  SORT AGGREGATE      |            |     1 |    22 |            |          |       |       |
+|   2 |   PARTITION RANGE ALL|            |   287K|  6181K| 24384   (2)| 00:00:07 |     1 |1048575|
+|*  3 |    TABLE ACCESS FULL | SALES_YEAR |   287K|  6181K| 24384   (2)| 00:00:07 |     1 |1048575|
+---------------------------------------------------------------------------------------------------
+
+Predicate Information (identified by operation id):
+---------------------------------------------------
+
+   3 - filter(TO_CHAR(INTERNAL_FUNCTION("ORDER_DATE"),'yyyy')='2011')
+
+DYNAMIC PRUNING WITH BIND VARIABLES
+Statements that use bind variables against partition columns result in dynamic pruning. For example:
+SQL> explain plan for select * from sales s where time_id in ( :a, :b, :c, :d);
+Explained.
+
+SQL> select * from table(dbms_xplan.display);
+PLAN_TABLE_OUTPUT
+---------------------------------------------------------------------------------------------------
+Plan hash value: 513834092
+---------------------------------------------------------------------------------------------------
+| Id | Operation                         |    Name |Rows|Bytes|Cost (%CPU)|  Time  | Pstart| Pstop|
+---------------------------------------------------------------------------------------------------
+|  0 | SELECT STATEMENT                  |         |2517|72993|    292 (0)|00:00:04|       |      |
+|  1 |  INLIST ITERATOR                  |         |    |     |           |        |       |      |
+|  2 |   PARTITION RANGE ITERATOR        |         |2517|72993|    292 (0)|00:00:04|KEY(I) |KEY(I)|
+|  3 |    TABLE ACCESS BY LOCAL INDEX ROWID| SALES |2517|72993|    292 (0)|00:00:04|KEY(I) |KEY(I)|
+|  4 |     BITMAP CONVERSION TO ROWIDS   |         |    |     |           |        |       |      |
+|* 5 |      BITMAP INDEX SINGLE VALUE    |SALES_TIME_BIX| |   |           |        |KEY(I) |KEY(I)|
+---------------------------------------------------------------------------------------------------
+Predicate Information (identified by operation id):
+---------------------------------------------------
+5 - access("TIME_ID"=:A OR "TIME_ID"=:B OR "TIME_ID"=:C OR "TIME_ID"=:D)
+For parallel execution plans, only the partition start and stop columns contain the partition pruning information; the operation column contains information for the parallel operation, as shown in the following example:
+SQL> explain plan for select * from sales where time_id in (:a, :b, :c, :d);
+Explained.
+
+SQL> select * from table(dbms_xplan.display);
+PLAN_TABLE_OUTPUT
+-------------------------------------------------------------------------------------------------
+Plan hash value: 4058105390
+-------------------------------------------------------------------------------------------------
+| Id| Operation          | Name  |Rows|Bytes|Cost(%CP|  Time  |Pstart| Pstop|  TQ |INOUT| PQ Dis|
+-------------------------------------------------------------------------------------------------
+|  0| SELECT STATEMENT   |       |2517|72993|  75(36)|00:00:01|      |      |     |     |       |
+|  1|  PX COORDINATOR    |       |    |     |        |        |      |      |     |     |       |
+|  2|  PX SEND QC(RANDOM)|:TQ10000|2517|72993| 75(36)|00:00:01|      |      |Q1,00| P->S|QC(RAND|
+|  3|   PX BLOCK ITERATOR|       |2517|72993|  75(36)|00:00:01|KEY(I)|KEY(I)|Q1,00| PCWC|       |
+|* 4|   TABLE ACCESS FULL| SALES |2517|72993|  75(36)|00:00:01|KEY(I)|KEY(I)|Q1,00| PCWP|       |
+-------------------------------------------------------------------------------------------------
+Predicate Information (identified by operation id):
+--------------------------------------------------- 
+  4 - filter("TIME_ID"=:A OR "TIME_ID"=:B OR "TIME_ID"=:C OR "TIME_ID"=:D)
+
+DYNAMIC PRUNING WITH SUBQUERIES
+Statements that explicitly use subqueries against partition columns result in dynamic pruning. For example:
+SQL> explain plan for select sum(amount_sold) from sales where time_id in
+     (select time_id from times where fiscal_year = 2000);
+Explained.
+
+SQL> select * from table(dbms_xplan.display);
+PLAN_TABLE_OUTPUT
+PLAN_TABLE_OUTPUT
+----------------------------------------------------------------------------------------------------
+Plan hash value: 3827742054
+
+----------------------------------------------------------------------------------------------------
+| Id  | Operation                  | Name  | Rows  | Bytes | Cost (%CPU)| Time     | Pstart| Pstop |
+----------------------------------------------------------------------------------------------------
+|   0 | SELECT STATEMENT           |       |     1 |    25 |   523   (5)| 00:00:07 |       |       |
+|   1 |  SORT AGGREGATE            |       |     1 |    25 |            |          |       |       |
+|*  2 |   HASH JOIN                |       |   191K|  4676K|   523   (5)| 00:00:07 |       |       |
+|*  3 |    TABLE ACCESS FULL       | TIMES |   304 |  3648 |    18   (0)| 00:00:01 |       |       |
+|   4 |    PARTITION RANGE SUBQUERY|       |   918K|    11M|   498   (4)| 00:00:06 |KEY(SQ)|KEY(SQ)|
+|   5 |     TABLE ACCESS FULL      | SALES |   918K|    11M|   498   (4)| 00:00:06 |KEY(SQ)|KEY(SQ)|
+----------------------------------------------------------------------------------------------------
+
+Predicate Information (identified by operation id):
+---------------------------------------------------
+
+   2 - access("TIME_ID"="TIME_ID")
+   3 - filter("FISCAL_YEAR"=2000)
+
+DYNAMIC PRUNING WITH STAR TRANSFORMATION
+Statements that get transformed by the database using the star transformation result in dynamic pruning. For example:
+SQL> explain plan for select p.prod_name, t.time_id, sum(s.amount_sold)
+     from sales s, times t, products p
+     where s.time_id = t.time_id and s.prod_id = p.prod_id and t.fiscal_year = 2000
+     and t.fiscal_week_number = 3 and p.prod_category = 'Hardware'
+     group by t.time_id, p.prod_name;
+Explained.
+
+SQL> select * from table(dbms_xplan.display);
+PLAN_TABLE_OUTPUT
+------------------------------------------------------------------------------------------------------
+Plan hash value: 4020965003
+
+------------------------------------------------------------------------------------------------------
+| Id  | Operation                             | Name                 | Rows  | Bytes | Pstart| Pstop |
+------------------------------------------------------------------------------------------------------
+|   0 | SELECT STATEMENT                      |                      |     1 |    79 |       |       |
+|   1 |  HASH GROUP BY                        |                      |     1 |    79 |       |       |
+|*  2 |   HASH JOIN                           |                      |     1 |    79 |       |       |
+|*  3 |    HASH JOIN                          |                      |     2 |    64 |       |       |
+|*  4 |     TABLE ACCESS FULL                 | TIMES                |     6 |    90 |       |       |
+|   5 |     PARTITION RANGE SUBQUERY          |                      |   587 |  9979 |KEY(SQ)|KEY(SQ)|
+|   6 |      TABLE ACCESS BY LOCAL INDEX ROWID| SALES                |   587 |  9979 |KEY(SQ)|KEY(SQ)|
+|   7 |       BITMAP CONVERSION TO ROWIDS     |                      |       |       |       |       |
+|   8 |        BITMAP AND                     |                      |       |       |       |       |
+|   9 |         BITMAP MERGE                  |                      |       |       |       |       |
+|  10 |          BITMAP KEY ITERATION         |                      |       |       |       |       |
+|  11 |           BUFFER SORT                 |                      |       |       |       |       |
+|* 12 |            TABLE ACCESS FULL          | TIMES                |     6 |    90 |       |       |
+|* 13 |           BITMAP INDEX RANGE SCAN     | SALES_TIME_BIX       |       |       |KEY(SQ)|KEY(SQ)|
+|  14 |         BITMAP MERGE                  |                      |       |       |       |       |
+|  15 |          BITMAP KEY ITERATION         |                      |       |       |       |       |
+|  16 |           BUFFER SORT                 |                      |       |       |       |       |
+|  17 |            TABLE ACCESS BY INDEX ROWID| PRODUCTS             |    14 |   658 |       |       |
+|* 18 |             INDEX RANGE SCAN          | PRODUCTS_PROD_CAT_IX |    14 |       |       |       |
+|* 19 |           BITMAP INDEX RANGE SCAN     | SALES_PROD_BIX       |       |       |KEY(SQ)|KEY(SQ)|
+|  20 |    TABLE ACCESS BY INDEX ROWID        | PRODUCTS             |    14 |   658 |       |       |
+|* 21 |     INDEX RANGE SCAN                  | PRODUCTS_PROD_CAT_IX |    14 |       |       |       |
+------------------------------------------------------------------------------------------------------
+
+Predicate Information (identified by operation id):
+---------------------------------------------------
+
+   2 - access("S"."PROD_ID"="P"."PROD_ID")
+   3 - access("S"."TIME_ID"="T"."TIME_ID")
+   4 - filter("T"."FISCAL_WEEK_NUMBER"=3 AND "T"."FISCAL_YEAR"=2000)
+  12 - filter("T"."FISCAL_WEEK_NUMBER"=3 AND "T"."FISCAL_YEAR"=2000)
+  13 - access("S"."TIME_ID"="T"."TIME_ID")
+  18 - access("P"."PROD_CATEGORY"='Hardware')
+  19 - access("S"."PROD_ID"="P"."PROD_ID")
+  21 - access("P"."PROD_CATEGORY"='Hardware')
+
+Note
+-----
+   - star transformation used for this statement
+DYNAMIC PRUNING WITH NESTED LOOP JOINS
+Statements that are most efficiently executed using a nested loop join use dynamic pruning. For example:
+SQL> explain plan for select t.time_id, sum(s.amount_sold)
+     from sales s, times t
+     where s.time_id = t.time_id and t.fiscal_year = 2000 and t.fiscal_week_number = 3
+     group by t.time_id;
+Explained.
+
+SQL> select * from table(dbms_xplan.display);
+PLAN_TABLE_OUTPUT
+----------------------------------------------------------------------------------------------------
+Plan hash value: 50737729
+
+----------------------------------------------------------------------------------------------------
+| Id  | Operation                  | Name  | Rows  | Bytes | Cost (%CPU)| Time     | Pstart| Pstop |
+----------------------------------------------------------------------------------------------------
+|   0 | SELECT STATEMENT           |       |     6 |   168 |   126   (4)| 00:00:02 |       |       |
+|   1 |  HASH GROUP BY             |       |     6 |   168 |   126   (4)| 00:00:02 |       |       |
+|   2 |   NESTED LOOPS             |       |  3683 |   100K|   125   (4)| 00:00:02 |       |       |
+|*  3 |    TABLE ACCESS FULL       | TIMES |     6 |    90 |    18   (0)| 00:00:01 |       |       |
+|   4 |    PARTITION RANGE ITERATOR|       |   629 |  8177 |    18   (6)| 00:00:01 |   KEY |   KEY |
+|*  5 |     TABLE ACCESS FULL      | SALES |   629 |  8177 |    18   (6)| 00:00:01 |   KEY |   KEY |
+----------------------------------------------------------------------------------------------------
+
+Predicate Information (identified by operation id):
+---------------------------------------------------
+
+   3 - filter("T"."FISCAL_WEEK_NUMBER"=3 AND "T"."FISCAL_YEAR"=2000)
+   5 - filter("S"."TIME_ID"="T"."TIME_ID")
+
+Yapılmayacaklar :
+Partition key kolonunda herhangi bir fonksiyon kullanılması tabloya full gidilmesine sebep olacaktır.
+Örneğin:
+to_char(order_date,'yyyy')='2011'
+
+Bunun yerine 
+order_date between to_date(20110101,'yyyymmdd') and to_date(20111231, 'yyyymmdd')
+
+kullanılmalıdır.
+
+What Is Bad SQL?
+
+•	Bad SQL uses more resources than necessary.
+•	Bad SQL has the following characteristics:
+	Excessive parse time
+	Excessive I/O (physical reads and writes)
+	Excessive CPU time 
+	Excessive waits
+
+Review common observations and causes:
+
+•	Poorly written SQL
+•	Index used / not used
+•	Lack of an index
+•	Wrong join order
+•	Wrong type
+•	Predicates not pushed, views not merged
+•	Transformation improperly costed
+•	Other problems
+
+What Is an Execution Plan?
+•	The execution plan of a SQL statement is composed of small building blocks called row sources for serial
+execution plans.
+•	By using parent-child relationships, the execution plan can be displayed in a tree-like structure (text or graphical).
+•	An execution plan includes an access path for each table that the statement accesses and an ordering of the tables (the join order) with the appropriate join method.
+
+An execution plan is the output of the optimizer and is presented to the execution engine for
+implementation. It instructs the execution engine about the operations that it must perform for most
+efficiently retrieving the data required by a query. The combination of row sources for a statement
+is called the execution plan.
+The EXPLAIN PLAN statement displays the execution plans chosen by the Oracle optimizer for the
+SELECT, UPDATE, INSERT, and DELETE statements. The steps of the execution plan are not
+performed in the order in which they are numbered. There is a parent-child relationship between
+steps. The row source tree is the core of the execution plan. It shows the following information:
+•	An ordering of the tables referenced by the statement
+•	An access method for each table mentioned in the statement
+•	A join method for tables affected by join operations in the statement
+•	Data operations, such as filter, sort, or aggregation
+In addition to the row source tree (or data flow tree for parallel operations), the plan table contains
+information about the following:
+•	Optimization, such as the cost and cardinality of each operation
+•	Partitioning, such as the set of accessed partitions
+•	Parallel execution, such as the distribution method of join inputs
+The EXPLAIN PLAN results help you to determine whether the optimizer selects a particular
+execution plan, such as nested loops joins.
+
+Reading an Execution Plan
+•	The operations in the execution plan are read from right-to-left and from top-to-bottom.
+•	The following statement displays the EXPLAIN PLAN:
+•	Example:
+
+SELECT PLAN_TABLE_OUTPUT FROM TABLE(DBMS_XPLAN.DISPLAY(NULL,
+'statement_id','BASIC'));
+EXPLAIN PLAN
+SET statement_id = 'ex_plan1'
+FOR SELECT phone_number FROM employees
+WHERE phone_number LIKE '650%';
+
+SELECT PLAN_TABLE_OUTPUT FROM TABLE(DBMS_XPLAN.DISPLAY(NULL,
+'ex_plan1','BASIC'));
+
+
+Example :
+
+EXPLAIN PLAN FOR SELECT * FROM edw.con_balance;
+
+SELECT * FROM TABLE(dbms_xplan.display);
+
+
+ 
+
+Reviewing the Execution Plan
+By reviewing execution plans, you should be able to assess if the suboptimal plan is caused by the optimizer’s wrong assumptions, calculations, or other factors:
+•	Drive from the table that has the most selective filter.
+•	Check to confirm the following:
+	The driving table has the best filter.
+	The fewest number of rows are returned to the next step.
+	The join method is appropriate for the number of rows returned.
+	Views are correctly used.
+	There are any unintentional Cartesian products.
+	Tables are accessed efficiently.
+
+Execution Plan Examples :
+
+ 
+
+
+ 
+ 
+
+ 
+
+ 
+
+
+Why Is an Index Scan Not Used?
+Review the following common causes:
+•	There are functions being applied to the predicate.
+•	There is a data type mismatch.
+•	Statistics are old.
+•	The column can contain null.
+•	Using the index would actually be slower than not using it.
+•	You set parameters that affect the optimizer’s cost estimation.
+•	The optimizer costs a full table scan cheaper than a series of index range scans.
+•	No index is available for columns in the predicate.
+
+Links Between Important Dynamic Performance Views
+
+ 
+Using the V$SQL_PLAN View
+
+•	V$SQL_PLAN provides a way of examining the execution plan for cursors that are still in the library cache.
+•	V$SQL_PLAN is very similar to PLAN_TABLE:
+•	PLAN_TABLE shows a theoretical plan that can be used if this statement were to be executed.
+•	V$SQL_PLAN contains the actual plan used.
+•	It contains the execution plan of every cursor in the library cache (including child).
+•	The link to V$SQL is:
+•	ADDRESS, HASH_VALUE, and CHILD_NUMBER
+
+
+The V$SQL_PLAN Columns
+
+HASH_VALUE Hash value of the parent statement in the library cache
+ADDRESS Address of the handle to the parent for this cursor
+CHILD_NUMBER Child cursor number using this execution plan
+POSITION Order of processing for all operations that have the same PARENT_ID
+PARENT_ID ID of the next execution step that operates on the output of the current step
+ID Number assigned to each step in the execution plan
+PLAN_HASH_VALUE Numerical representation of the SQL plan for the cursor
+
+•	Identify a problem SQL statement and retrieve SQL_ID.
+
+select sql_id, sql_text
+from v$SQL where sql_text like '%example%';
+SQL_ID 		SQL_TEXT
+------------- -------------------------------------------
+454rug2yva18w select /* example */ * from …
+
+•	Retrieve all execution plans stored for a particular SQL_ID.
+
+SELECT PLAN_TABLE_OUTPUT
+FROM TABLE (DBMS_XPLAN.DISPLAY_AWR('454rug2yva18w'));
+Plan hash value: 4179021502
+
+| Id | Operation | Name | Rows | Bytes | Cost (%CPU)| Time |
+
+| 0 | SELECT STATEMENT | | | | 6 (100)| |
+| 1 | HASH JOIN | | 11 | 968 | 6 (17)| 00:00:01 |
+| 2 | TABLE ACCESS FULL| DEPARTMENTS | 11 | 220 | 2 (0)| 00:00:01 |
+| 3 | TABLE ACCESS FULL| EMPLOYEES | 107 | 7276 | 3 (0)| 00:00:01 |
+
+
+
+
+
+
+The V$SQL_PLAN_STATISTICS View
+
+•	V$SQL_PLAN_STATISTICS provides actual execution statistics:
+•	STATISTICS_LEVEL set to ALL
+•	The GATHER_PLAN_STATISTICS hint
+•	V$SQL_PLAN_STATISTICS_ALL enables 
+side-by-side comparisons of optimizer estimates with the actual execution statistics.
+
+
+
+Querying V$SQL_PLAN
+
+
+
+
+
+
+
+
+Burada 
+
+select sql_id, sql_text
+from v$SQL
+
+den alınan sql_id kullanılıyor.
+
+sql_id  d71cudzrcqsa2
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ 
+
+
+Explain plan output is a representation of a tree of row sources.
+Each step (line in the execution plan or node in the tree) represents a row source.
+The explain plan utility indents nodes to indicate that they are the children of the parent above
+it.
+The order of the nodes under the parent indicates the order of execution of the nodes within
+that level. If two steps are indented at the same level, the first one is executed first.
+In the tree format, the leaf at the left on each level of the tree is where the execution starts.
+The steps of the execution plan are not performed in the order in which they are numbered.
+There is a parent–child relationship between steps.
+In PLAN_TABLE and V$SQL_PLAN, the important elements to retrieve the tree structure are
+the ID, PARENT_ID, and POSITION columns. In a trace file, these columns correspond to the
+id, pid, and pos fields, respectively.
+One way to read an execution plan is by converting it into a graph that has a tree structure.
+You can start from the top, with id=1, which is the root node in the tree. Next, you must find
+the operations that feed this root node. This is accomplished by operations that have
+parent_id or pid with value 1.
+Note: The course focuses on serial plans and does not discuss parallel execution plans.
+Root/Parent
+To draw the plan as a tree, perform the following:
+1. Take the ID with the lowest number and place it at the top.
+2. Look for rows that have a process identifier (PID; parent) equal to this value.
+3. Place these in the tree below the Parent according to their POSITION values from the
+lowest to the highest, ordered from left to right.
+4. After finding all the IDs for a parent, move down to the next ID and repeat the process,
+finding new rows with the same PID.
+The first thing to determine in an explain plan is which node is executed first. The method in
+the slide explains this, but sometimes with complicated plans, it is difficult to do this and it is
+also difficult to follow the steps through to the end. Large plans are exactly the same as
+smaller ones, but with more entries. The same basic rules apply. You can always collapse the
+plan to hide a branch of the tree that does not consume much of the resources.
+Standard tree interpretation:
+1. Start at the top.
+2. Move down the tree to the left until you reach the left node. This is executed first.
+3. Look at the siblings of this row source. These row sources are executed next.
+4. After the children are executed, the parent is executed next.
+5. Now that this parent and its children are completed, work back up the tree and look at
+the siblings of the parent row source and its parents. Execute as before.
+6. Move back up the tree until all row sources are exhausted.
+If you remember the few basic rules of explain plans, you can read most plans easily after you
+gain experience.
+
+
+Execution Plan Interpretation: Example 1
+
+ 
+
+You start with an example query to illustrate how to interpret an execution plan. The slide
+shows a query with its associated execution plan and the same plan in the tree format.
+The query tries to find employees who have salaries outside the range of salaries in the salary
+grade table. The query is a SELECT statement from two tables with a subquery based on
+another table to check the salary grades.
+See the execution order for this query. Based on the example in the slide, and from the
+previous slide, the execution order is 3 – 5 – 4 – 2 – 6 – 1:
+•	3: The plan starts with a full table scan of EMP (ID=3).
+•	5: The rows are passed back to the controlling nested loops join step (ID=2), which
+uses them to execute the lookup of rows in the PK_DEPT index in ID=5.
+•	4: The ROWIDs from the index are used to look up the other information from the DEPT table in ID=4.
+•	2: ID=2, the nested loops join step, is executed until completion.
+•	6: After ID=2 has exhausted its row sources, a full table scan of SALGRADE in ID=6 (at the same level 
+in the tree as ID=2, therefore, its sibling) is executed.
+•	1: This is used to filter the rows from ID2 and ID6.
+
+Note that children are executed before parents. So, although structures for joins must be set up
+before child execution, the children are notated as executed first. Probably the easiest way is to
+consider it as the order in which execution is completed; therefore, for the NESTED LOOPS join
+at ID=2, the two children {ID=3 and ID=4 (together with its child)} must have completed their
+execution before ID=2 can be completed.
+
+
+Execution Plan Interpretation: Example 2
+
+ 
+
+This query retrieves names, department names, and addresses for employees whose
+departments are located in Seattle and who have managers.
+For formatting reasons, the explain plan has ID in the first column and PID in the second
+column. The position is reflected by the indentation. The execution plan shows two nested
+loops join operations.
+You follow the steps from the previous example:
+1. Start at the top ID=0.
+2. Move down the row sources until you get to the one that produces data but that does not
+    consume any data. In this case, ID 0, 1, 2, and 3 consume data. ID=4 is the first row
+    source that does not consume any. This is the start row source. ID=4 is executed first.
+    The index range scan produces ROWIDs, which are used to look up in the LOCATIONS
+    table in ID=3.
+3. Look at the siblings of this row source. These row sources are executed next. The
+    sibling at the same level as ID=3 is ID=5. Node ID=5 has a child ID=6, which is
+    executed before it. This is another index range scan producing ROWIDs, which are used
+    to look up in the DEPARTMENTS table in ID=5.
+4. After the children operation, the parent operation is next. The NESTED LOOPS join at
+    ID=2 is executed next, bringing together the underlying data.
+5. Now that this parent and its children are completed, go back up the tree, and look at the
+    siblings of the parent row source and their parents. Execute as before. The sibling of
+    ID=2 at the same level in the plan is ID=7. This has a child ID=8, which is executed
+    first. The index unique scan produces ROWIDs, which are used to look up in the
+    EMPLOYEES table in ID=7.
+6. Move back up the plan until all row sources are exhausted. Finally the plan is brought
+    together with NESTED LOOPS at ID=1, which passes the results back to ID=0.
+7. The execution order is: 4 – 3 – 6 – 5 – 2 – 8 – 7 – 1 – 0.
+
+A complete description of this plan is as follows:
+The inner nested loops is executed first using LOCATIONS as the driving table, using an index
+access on the CITY column. This is because you searched for departments only in Seattle.
+The result is joined with the DEPARTMENTS table, using an index on the LOCATION_ID join
+column; the result of this first join operation is the driving row source for the second nested
+loops join.
+The second join probes the index on the EMPLOYEE_ID column of the EMPLOYEES table. The
+system can do that because it knows (from the first join) the employee ID of all managers of
+departments in Seattle. Note that this is a unique scan because it is based on the primary key.
+Finally, the EMPLOYEES table is accessed to retrieve the last name.
+
+Execution Plan Interpretation: Example 3
+
+ 
+
+See the execution plan in the slide. You can use the GATHER_PLAN_STATISTICS hint in the
+SQL statement to automatically obtain more comprehensive runtime statistics, such as the
+actual cardinality for each operation. Using the hint, you can compare the actual rows
+returned by each operation (A-Rows) with the Optimizer estimate (E-Rows). In the example,
+the actual and estimated rows are quite different. You might need to check column statistics,
+called histogram, to resolve the issue. Histogram is covered in the lesson titled “Introduction
+to Optimizer Statistics Concepts.”
+Note: Using the hint has an impact on the execution time of a SQL statement, so you should
+use it only for the purpose of analysis.
+
+Explain Plan Content – What does it all mean?
+•	Top Line
+	Type of SQL and optimization mode
+	Total CBO stats
+
+•	Rest of the query has:
+	CBO numbers
+	Operations
+	Objects
+	Relationship fields
+	Access and Filter predicates
+	Other useful information (also discussed in this course)
+
+
+Main Structures and Access Paths
+
+ 
+
+
+
+
+Access Rule Description
+•	AND-EQUAL Index values will be used to join rows from single column
+indexes with equality searches. Original Index_combine to minimize trips to
+the underlying table. Used in 10g and before…Std Edition
+•	Access Predicate works with ROWID’s, tyically from indexes. Table and
+Indexes being used for data and where clause items
+•	Filter Predicate FILTERs rows from row sets (rows already returned) and
+applies ‘other criteria’ in the query to further qualify the matching rows. The
+‘other criteria’ include correlated sub queries, and HAVING clause.
+•	TABLE ACCESS When not associated with a join condition, they act like
+Filter…processing additional Where Clause predicates.
+•	VIEW OF Processed SQL from a view. **IF on a join condition, Oracle
+converted it to a view/subquery during query transformation
+•	INTERNAL_FUNCTION This typically means that you have a data type mismatch.
+•	CONCATENATOIN statement has a union clause
+•	INDEX (UNIQUE) SQL statement utilized a unique index to search for a specific value.
+•	INDEX (RANGE SCAN) SQL statement contains a non-equality or BETWEEN condition.
+•	INLIST ITERATOR SQL statement has an IN clause, or, values being treated as an IN clause
+•	TABLE ACCESS (FULL) All rows are retrieved from the table
+without using an index.
+•	TABLE ACCESS (BY ROWID) A row was retrieved from a table based on the ROWID of the row.
+•	HASH JOIN SQL statement initiated a hash-join operation.
+•	MERGE JOIN SQL statement references two or more tables, sorting the two
+result sets being joined over the join columns and then merging the results via
+the join columns.
+•	MERGE JOIN (CARTESIAN) SQL statement references two or more tables
+but without a joining column (generally not a good thing)
+•	NESTED LOOPS This operation is one form of joining tables, as opposed to
+a merge join. One row is retrieved from the row source identified by the first
+child operation, and then joined to all matching rows in the other table,
+identified in the second child operation.
+•	NONUNIQUE INDEX (RANGE SCAN) The RANGE SCAN option
+indicates that ORACLE expects to return multiple matches (ROWIDs) from
+the index search
+•	SORT (ORDER BY) SQL statement contains an ORDER BY
+•	SORT (AGGREGATE) SQL statement initiated a sort to resolve a MIN or MAX type function.
+•	SORT (GROUP BY) SQL statement contains a GROUP BY
+
+Index Scans
+•	Unique Scan
+	via root -> branch -> leaf for a single row access
+•	Range Scan
+	via root -> branch -> leaf for first row, then leaf to leaf for remaining rows
+•	Full Scan (Index-Full)
+	Scans leaf blocks using single-block access
+	Starts at the left-most leaf
+	Reads blocks in order
+•	Fast Full Scan (Index-FFS)
+	scans all index leaf blocks using multi-block read
+	Reads all index blocks, ignores branch blocks
+	Reads in order on disk
+•	Index Skip Scan (Index-SS)
+	Useful for multi-column indexes, accessing only 2nd column and first column has low cardinality
+
+Full Table Scan
+•	Performs multiblock reads (here DB_FILE_MULTIBLOCK_READ_COUNT = 4)
+•	Reads all formatted blocks below the high-water mark
+•	May filter rows
+•	Is faster than index range scans for large amount of data
+
+
+High Water Mark
+HWM’yi basit olarak bir pointer olarak düşünülenebilinir. Bu pointer bir tablo için kullanılan en son data block’un yerini göstermektedir. Tablo her insert aldığında High Water Mark’ın seviyesi yükselecektir. Peki HWM’nin gösterdiği nokta, Oracle Full Table Scan yapan sorgularda hangi data block’a kadar okuma yapacağını HWM’nin nerede olduğuna bakarak karar vermektedir. HWM nereyi gösteriyorsa o noktaya kadar olan data bloklar tablo kapsamında okunacaktır. Böylelikle tablodaki tüm bilgiler okunmuş olacaktır. Tablodan data silindiğinde hatta tablonun tamamı delete edildiğinde bile HWM’nin konumu değişmemektedir.  Tabloda hiç bir bilgi olmamasına rağmen bu tabloya erişmek için full table  scan planı çıkarılan bir HWM’nin gösterdiği noktaya kadar sistem I/O yapmak durumunda kalacak. Tabloda kayıt olmamasına rağmen boş yere bu kadar I/O yapılması sorgu performanslarımızı kötü yönde etkiler. Tablo truncate edildiğinde HWM değeri de başlangıca geri döner. 
+
+alter table table_name shrink space cascade;
+dbms_stats.gather_table_stats('NOORESH','table_name');
+
+alter table table_name coalesce;
+
+alter table table_name deallocate unused space;
+alter index table_name deallocate unused space;
+
+ 
+select 
+   a.tablespace_name, 
+   a.file_name, 
+   ceil( (nvl(hwm,1)*8192)/1024/1024 ) "Mo"
+from dba_data_files a,
+     ( select file_id, max(block_id+blocks-1) hwm
+       from dba_extents
+       group by file_id
+     ) b 
+where a.file_id = b.file_id(+)
+order by tablespace_name, file_name;
+
+select
+    a.owner,
+    a.table_name,
+    b.blocks                        alcblks,
+    a.blocks                        usdblks,
+    (b.blocks-a.empty_blocks-1)     hgwtr
+from
+    dba_tables a,
+    dba_segments b
+where
+    a.table_name=b.segment_name
+    and a.owner=b.owner
+    and a.owner not in('SYS','SYSTEM')
+    and a.blocks <> (b.blocks-a.empty_blocks-1)
+    and a.owner like upper('&owner')||'%'
+    and a.table_name like upper('&table_name')||'%'
+order by 1,2;
+
+
+
+
+select a.tablespace_name
+,a.file_name
+,(b.maximum+c.blocks-1)*d.db_block_size highwater
+from dba_data_files a
+,(select file_id,max(block_id) maximum
+from dba_extents
+group by file_id) b
+,dba_extents c
+,(select value db_block_size
+from v$parameter
+where name='db_block_size') d
+where a.file_id = b.file_id
+and c.file_id = b.file_id
+and c.block_id = b.maximum
+order by a.tablespace_name,a.file_name
+A full table scan (FTS) sequentially reads all rows from a table and filters out those that do not
+meet the selection criteria. During an FTS, all formatted blocks in the table that are under the
+high-water mark are scanned, even if all the rows have been deleted from the table. Each
+block is read only once. The high-water mark indicates the amount of used space, or space
+that was formatted to receive data. Each row is examined to determine whether it satisfies the
+statement’s WHERE clause by using the applicable filter conditions specified in the query.
+You can see the filter conditions in the “Predicate Information” section of the explain plan. The
+filter to be applied returns only rows where EMP.ENAME='King'.
+Because an FTS reads all the formatted blocks in a table, it reads blocks that are physically
+adjacent to each other. This means that performance benefits can be reaped by utilizing I/O
+calls that read multiple blocks at the same time. The size of the read call can range from a
+single block to any number of blocks up to the DB_FILE_MULTIBLOCK_READ_COUNT init
+parameter.
+
+When to use:
+•	No suitable index
+•	Low selectivity filters (or no filters)
+•	Small table
+•	High degree of parallelism
+•	Full table scan hint: FULL (<table name>)
+
+ 
+
+The ROWID of a row specifies the data file and data block that contains the row and the
+location of the row in that block. Locating a row by specifying its ROWID is the fastest way to
+retrieve a single row because the exact location of the row in the database is specified.
+To access a table by ROWID, the system first obtains the ROWIDs of the selected rows, either
+from the statement’s WHERE clause or through an index scan of one or more of the table’s
+indexes. The system then locates each selected row in the table based on its ROWID.
+However, you rarely specify a ROWID directly in a query. Instead, the database gets ROWIDs
+from an index scan of a table’s index Table access might 
+be required for columns in the statement that are not present in the index. Table access by
+ROWID does not need to follow every index scan. If the index contains all the columns needed
+for the statement, table access by ROWID might not occur. The second plan includes an index
+range scan of the emp_emp_id_pk index on the EMPLOYEES table. The database uses the
+ROWIDs obtained from the index to retrieve the corresponding rows from
+the EMPLOYEES table.
+ROWIDs are the system’s internal representation of where data is stored. Accessing data
+based on position is not recommended because rows can move around due to row migration
+and chaining, and also after export and import.
+Note: Because of row migration, a ROWID can sometimes point to an address that is different
+from the actual row location, resulting in more than one block being accessed to locate a row.
+For example, an update to a row may cause the row to be placed in another block with a
+pointer in the original block. The ROWID, however, still has only the address of the original
+block.
+
+ 
+
+A sample table scan retrieves a random sample of data from a simple table or a complex
+SELECT statement, such as a statement involving joins and views. This access path is used
+when a statement’s FROM clause includes the SAMPLE clause or the SAMPLE BLOCK clause.
+To perform a sample table scan when sampling by rows with the SAMPLE clause, the system
+reads a specified percentage of rows in the table. To perform a sample table scan when
+sampling by blocks with the SAMPLE BLOCK clause, the system reads a specified percentage
+of table blocks.
+
+ 
+A row is retrieved by traversing the index, using the indexed column values specified by the
+statement’s WHERE clause. An index scan retrieves data from an index based on the value of
+one or more columns in the index. To perform an index scan, the system searches the index
+for the indexed column values accessed by the statement. If the statement accesses only the
+columns of the index, the system reads the indexed column values directly from the index,
+rather than from the table.
+The index contains not only the indexed value but also the ROWIDs of the rows in the table
+that have the value. Therefore, if the statement accesses other columns in addition to the
+indexed columns, the system can find the rows in the table by using either a table access by
+ROWID or a cluster scan.
+
+Examining SQL Statements
+
+Look at the query for common mistakes:
+•	Understand the volume of resulting data.
+•	Ensure that no join predicates are missing.
+•	Look for unusual predicates.
+•	Be careful for constructs known to cause problems such as large IN lists / OR statements, outer joins, hierarchy queries, views, inline views, and subqueries.
+
+Analyzing Execution Plans
+
+Analyze the execution plan to find areas that need to be tuned:
+•	Examine data access paths, such as full table scan, index full scan, and index fast full scan.
+•	Examine join order and join types, such as nested loops join, hash join, and sort-merge join.
+•	Review the actual number of rows and the estimated number of rows that are returned by the query.
+•	Look for plan steps where there is a large discrepancy between the actual and estimated rows.
+•	Look for plan steps where cost and logical read differ significantly.
+The choice of access path greatly affects the performance of queries. If the query has a
+predicate that reduces the number of rows in a table, an index is usually beneficial (indexes
+should exist for the columns in the predicate).
+However, if there is no predicate to filter the rows from a table or if the predicate is not very
+selective and many rows are expected, a full table scan may be a better choice than an index
+scan. It is important to understand the actual number of rows expected for each plan step and
+compare it to the optimizer estimate so that you can determine if a full table scan or index
+access makes more sense.
+The join order can have a huge impact on query performance. The optimal join order is one
+where the fewest rows are returned earliest in the plan. The optimizer tries to start join orders
+with tables that it believes will return only one row. If this estimate is wrong, the wrong table
+may be chosen and the performance of the query may be affected.
+The choice of join type is also important. Nested loops joins are desirable when only a few
+rows are needed quickly and join columns are indexed. Hash joins are typically very good at
+joining large tables, returning many rows, or joining columns that lack indexes.
+
+
+
+Adaptive Plans: Join Method
+
+•	The join method decision is deferred until run time.
+	A default plan is computed using available statistics.
+	Alternate subplans are pre-computed and stored in the cursor.
+	Statistic collectors are inserted at key points in the plan.
+•	The final decision is based on the statistics collected during execution. 
+The default plan and subplans have valid ranges for the statistics collected.
+	If the statistics prove to be out of range, the subplans are swapped.
+	This requires buffering near the swap point to avoid returning rows to the user.
+
+Adaptive Join Method: Example
+
+
+
+
+
+
+
+
+Query: Find all products with a unit price of 15 that were sold more than once.
+An adaptive plan for this statement shows two possible plans:
+•	Nested Loops
+•	Hash Join
+
+ 
+Displaying the Default Plan
+
+•	An explain plan command always shows a default plan.
+•	The following example shows a nested loops join as the default plan.
+•	However, there is no statistics collector shown in the plan.
+
+ 
+
+Displaying the Final Plan
+
+•	After the statement has completed, use DBMS_XPLAN.DISPLAY_CURSOR to see the final plan that was selected. 
+•	The following example shows a nested loops join as the default plan.
+•	Again the statistics collector is not visible in the plan.
+
+ 
+Displaying the Full Adaptive Plan
+
+The new adaptive optimization section is shown when the format parameter +adaptive is set.
+
+
+ 
+
+
+Adaptive Plans: Indicator in V$SQL
+
+•	A new column in V$SQL is IS_RESOLVED_ADAPTIVE_PLAN.
+•	This column shows whether all the adaptive parts of a plan have been resolved to the final plan. 
+•	The resolved plan is then used for subsequent executions.
+•	Statistics collectors and buffering are disabled.
+
+
+Adaptive Plans: Parallel Distribution Method
+
+•	Parallel execution requires data redistribution to perform operations such as parallel sorts, aggregations, and joins.
+•	Data distribution is necessary when parallel execution is used.
+•	The decision on distribution method is based on operation and expected number of rows.
+•	A new adaptive distribution method is HYBRID-HASH.
+	Statistics collectors are inserted in front of the parallel server process on the left side of the join.
+	If the actual number of rows is less than a threshold, there is a switch from hash distribution to broadcast.
+
+ 
+
+
+Join Methods
+
+A join:
+•	Defines the relationship between two row sources
+•	Is a method of combining data from two data sources
+•	Is controlled by join predicates, which define how the objects are related
+•	Join methods:
+	Nested loops
+	Sort-merge join
+	Hash join
+	Cartesian join
+ 
+ 
+
+ 
+ 
+
+ 
